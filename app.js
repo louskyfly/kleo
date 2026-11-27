@@ -1,0 +1,2067 @@
+/* ============================================================
+   Clio v2 — application
+   Bibliothèque, éditeur, mode séance, partage.
+   ============================================================ */
+(() => {
+  'use strict';
+
+  const D = window.KleoData;
+  const S = window.KleoSlides;
+  const E = window.KleoEditor;
+
+  /* Mode bibliothèque : on ne garde que les expériences interactives.
+     L'atelier (import, génération, éditeur, séances) reste dans le code
+     mais n'est plus accessible depuis l'interface. Passer à false pour
+     le réafficher. */
+  const LIBRARY_ONLY = true;
+  const LIBRARY_LEVELS = ['6e', '5e', '4e', '3e'];
+  const LIBRARY_SUBJECTS = [
+    { id: 'histoire', label: 'Histoire', icon: 'i-column', art: 'assets/histoire-pyramides.svg', line: 'Enquêtes, contrôles et parcours sur les périodes du programme.' },
+    { id: 'geo', label: 'Géographie', icon: 'i-planet', art: 'assets/geo-hemisphere.svg', line: 'Territoires, cartes et enjeux du monde d’aujourd’hui.' }
+  ];
+  const subjectFilters = { histoire: 'all', geo: 'all' };
+  const SESSIONS_DB = 'https://sync-3626f-default-rtdb.europe-west1.firebasedatabase.app/enquete-regimes-totalitaires/sessions';
+  const SESSION_KEY = 'clio_enquete_sessions';
+  const SESSION_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  function sessionCodes() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveSessionCode(projectId, code) {
+    const codes = sessionCodes();
+    codes[projectId] = code;
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(codes)); } catch (e) {}
+  }
+
+  function randomSessionCode() {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    const chars = Array.from(bytes, (b) => SESSION_ALPHABET[b % SESSION_ALPHABET.length]);
+    return chars.slice(0, 4).join('') + '-' + chars.slice(4).join('');
+  }
+
+  function studentSessionLink(project, code) {
+    return project.url + '?classe=' + encodeURIComponent(code);
+  }
+
+  async function createSessionCode(project) {
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const code = randomSessionCode();
+      const response = await fetch(SESSIONS_DB + '/' + code + '/meta.json', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ createdAt: Date.now(), app: 'clio' })
+      });
+      if (response.ok) {
+        if (window.KleoCorrection) await KleoCorrection.registerSession(project, code);
+        return code;
+      }
+    }
+    throw new Error('session');
+  }
+  const SETTINGS_KEY = 'clio_settings';
+  const DEFAULT_SETTINGS = { textSize: 'normal', descriptions: true, compact: false };
+  let settings = { ...DEFAULT_SETTINGS };
+
+  function loadSettings() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      settings = { ...DEFAULT_SETTINGS, ...raw };
+      if (!['normal', 'large', 'xl'].includes(settings.textSize)) settings.textSize = 'normal';
+    } catch (e) {
+      settings = { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+  }
+
+  function applySettings() {
+    const sizes = { normal: '', large: '110%', xl: '120%' };
+    document.documentElement.style.fontSize = sizes[settings.textSize] || '';
+    document.body.classList.toggle('hide-descriptions', settings.descriptions === false);
+    document.body.classList.toggle('compact-cards', settings.compact === true);
+  }
+
+  function renderSettings() {
+    const size = document.getElementById('setTextSize');
+    const descriptions = document.getElementById('setDescriptions');
+    const compact = document.getElementById('setCompact');
+    if (size) size.value = settings.textSize;
+    if (descriptions) descriptions.checked = settings.descriptions !== false;
+    if (compact) compact.checked = settings.compact === true;
+  }
+
+  function bindSettings() {
+    const size = document.getElementById('setTextSize');
+    if (size) {
+      size.addEventListener('change', () => {
+        settings.textSize = size.value;
+        applySettings();
+        saveSettings();
+      });
+    }
+    const descriptions = document.getElementById('setDescriptions');
+    if (descriptions) {
+      descriptions.addEventListener('change', () => {
+        settings.descriptions = descriptions.checked;
+        applySettings();
+        saveSettings();
+        renderProjects();
+      });
+    }
+    const compact = document.getElementById('setCompact');
+    if (compact) {
+      compact.addEventListener('change', () => {
+        settings.compact = compact.checked;
+        applySettings();
+        saveSettings();
+      });
+    }
+    const resetTexts = document.getElementById('setResetTexts');
+    if (resetTexts) {
+      resetTexts.addEventListener('click', () => {
+        textOverrides = {};
+        if (window.KleoLive) KleoLive.publishTexts({}, (err) => {
+          if (err) toast('Connexion impossible.');
+        });
+        renderProjects();
+        toast('Textes d’origine rétablis.');
+      });
+    }
+    const resetPrefs = document.getElementById('setResetPrefs');
+    if (resetPrefs) {
+      resetPrefs.addEventListener('click', () => {
+        settings = { ...DEFAULT_SETTINGS };
+        applySettings();
+        saveSettings();
+        renderSettings();
+        renderProjects();
+        toast('Réglages par défaut.');
+      });
+    }
+  }
+  let editTexts = false;
+  let editTextsFor = null;
+  let afterLogin = null;
+
+  /* Crayon d'une carte : ouvre l'édition des textes de l'activité. */
+  function openProjectEdit(projectId) {
+    const project = (D.PROJECTS || []).find((p) => p.id === projectId);
+    if (!project) return;
+    if (project.editUrl) {
+      window.open(project.editUrl, '_blank', 'noopener');
+      return;
+    }
+    if (state.screen !== 'library') go('library');
+    editTextsFor = editTextsFor === projectId ? null : projectId;
+    renderProjects();
+    toast(editTextsFor
+      ? 'Cette activité n’a pas de mode édition interne : modifie ici le titre et les textes de sa carte.'
+      : 'Textes enregistrés.');
+  }
+  let textOverrides = {};
+  let lastTextsJson = '';
+  let textsTimer = null;
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = S.esc;
+  const pad = S.pad;
+
+  const state = {
+    sessions: D.loadSessions(),
+    currentId: null,
+    pageIndex: 0,
+    tab: 'content',
+    screen: 'library',
+    viewer: false,
+    viewerPage: 0,
+    viewerReturn: 'library',
+    quizStates: {},
+    libraryFilter: 'all',
+    importFiles: [],
+    importOpts: { subject: 'histoire', level: '4e', duration: 55, title: '', template: 'decouverte' },
+    genTimers: [],
+    timer: null,
+    seconds: 0,
+    saveTimer: null
+  };
+  state.currentId = state.sessions[0] ? state.sessions[0].id : null;
+
+  const session = () => state.sessions.find((s) => s.id === state.currentId) || state.sessions[0] || null;
+  const page = () => { const s = session(); return s ? s.pages[Math.min(state.pageIndex, s.pages.length - 1)] : null; };
+
+  /* ------------------------------------------------------------
+     Petits utilitaires
+     ------------------------------------------------------------ */
+  function relDate(iso) {
+    const d = new Date(iso || Date.now());
+    const diff = (Date.now() - d.getTime()) / 60000;
+    if (diff < 1) return 'à l’instant';
+    if (diff < 60) return `il y a ${Math.floor(diff)} min`;
+    if (diff < 1440) return `il y a ${Math.floor(diff / 60)} h`;
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  }
+  const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'seance';
+
+  let toastTimer;
+  function toast(message) {
+    const el = $('#toast');
+    el.textContent = message;
+    el.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('is-on'), 2800);
+  }
+  window.KleoToast = toast;
+
+  function setSaveState(text, ok = true) {
+    const el = $('#save-state');
+    if (!el) return;
+    el.innerHTML = `<svg class="ico"><use href="#${ok ? 'i-check' : 'i-clock'}"/></svg>${text}`;
+    el.classList.toggle('is-saving', !ok);
+  }
+
+  function save(immediate = false) {
+    const s = session();
+    if (s) s.updatedAt = new Date().toISOString();
+    setSaveState('Enregistrement…', false);
+    clearTimeout(state.saveTimer);
+    const commit = () => {
+      const ok = D.saveSessions(state.sessions);
+      setSaveState(ok ? 'Enregistré' : 'Stockage saturé', ok);
+      if (!ok) toast('Le stockage local est plein. Exportez la séance pour la conserver.');
+    };
+    if (immediate) commit();
+    else state.saveTimer = setTimeout(commit, 220);
+  }
+
+  /* ------------------------------------------------------------
+     Bibliothèque
+     ------------------------------------------------------------ */
+  function coverClass(s) { return (D.SUBJECTS[s.subject] || D.SUBJECTS.histoire).className; }
+  function subjectLabel(s) { return (D.SUBJECTS[s.subject] || D.SUBJECTS.histoire).label; }
+  const questions = (s) => s.pages.filter((p) => p.kind === 'quiz').reduce((n, p) => n + (p.data.questions || []).length, 0);
+  const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+
+  function sessionCard(s, compact = false) {
+    const statusBadge = s.status === 'Prête' ? 'badge-ready' : 'badge-draft';
+    if (compact) {
+      return `<button class="resume-card" data-open-session="${s.id}">
+        <span class="resume-cover cover ${coverClass(s)}"><span class="cover-ghost">${esc(s.coverWord || s.level)}</span></span>
+        <span class="resume-body">
+          <span class="badge-row"><span class="badge badge-terre">${esc(subjectLabel(s))} · ${esc(s.level)}</span><span class="badge ${statusBadge}">${esc(s.status || 'Brouillon')}</span></span>
+          <strong>${esc(s.title)}</strong>
+          <span class="meta">${s.pages.length} pages · ${relDate(s.updatedAt)}</span>
+          <span class="meta tiny">${plural(questions(s), 'question', 'questions')} de quiz · ${esc(s.theme || 'Sans thème')}</span>
+        </span>
+        <span class="resume-go"><svg class="ico"><use href="#i-arrow-right"/></svg></span>
+      </button>`;
+    }
+    return `<article class="session-card" data-session-card="${s.id}" data-subject="${esc(s.subject)}">
+      <button class="card-main" data-open-session="${s.id}">
+        <span class="cover ${coverClass(s)}">
+          <span class="cover-kicker">${esc(subjectLabel(s))} · ${esc(s.level)}</span>
+          <span class="cover-ghost">${esc(s.coverWord || s.level)}</span>
+          <span class="cover-year">${esc(s.theme || `${s.pages.length} pages`)}</span>
+        </span>
+        <span class="session-body">
+          <strong>${esc(s.title)}</strong>
+          <span class="meta">${s.pages.length} pages · ${plural(questions(s), 'question', 'questions')}</span>
+          <span class="session-foot"><span class="badge ${statusBadge}">${esc(s.status || 'Brouillon')}</span><span class="meta tiny">${relDate(s.updatedAt)}</span></span>
+        </span>
+      </button>
+      <div class="card-actions">
+        <button class="card-act" data-play="${s.id}" aria-label="Lancer la séance"><svg class="ico"><use href="#i-play"/></svg></button>
+        <button class="card-act" data-menu="${s.id}" aria-label="Options de la séance"><svg class="ico"><use href="#i-more"/></svg></button>
+      </div>
+    </article>`;
+  }
+
+  function projectCard(rawProject) {
+    const p = LIBRARY_ONLY ? projectView(rawProject) : rawProject;
+    const subject = (D.SUBJECTS[p.subject] || D.SUBJECTS.histoire).label;
+    const coverInner = `
+        <img src="${esc(p.cover)}" alt="Aperçu de ${esc(p.title)}" loading="lazy">
+        <span class="project-badge">Expérience interactive</span>
+        <span class="project-play"><svg class="ico"><use href="#i-play"/></svg></span>`;
+    const body = `
+      <div class="badge-row">
+        <span class="badge badge-terre">${esc(subject)} · ${esc(p.level)}</span>
+        <span class="badge">${p.duration} min</span>
+      </div>
+      <h3${editAttr(p, 'title')}>${esc(p.title)}</h3>
+      <p class="project-sub"${editAttr(p, 'subtitle')}>${esc(p.subtitle)}</p>
+      <p class="project-desc"${editAttr(p, 'description')}>${esc(p.description)}</p>
+      <div class="project-tags">${(p.tags || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>`;
+    if (LIBRARY_ONLY) {
+      if (!projectIsOpen(p.id)) {
+        const editingClosed = editTextsFor === p.id;
+        return `<article class="project-card project-card-link is-closed${editingClosed ? ' is-editing-card' : ''}">
+          <div class="project-cover">${coverInner}<span class="project-closed">Fermée</span></div>
+          <button type="button" class="card-edit${editingClosed ? ' is-on' : ''}" data-edit-project="${esc(p.id)}" aria-label="Modifier les textes de l’activité" title="Modifier les textes de l’activité"><svg class="ico"><use href="#${editingClosed ? 'i-check' : 'i-pen'}"/></svg></button>
+          <div class="project-body">
+            ${body}
+            <div class="project-actions">
+              <span class="badge is-closed">Fermée par le professeur</span>
+            </div>
+          </div>
+        </article>`;
+      }
+      const editingThis = editTextsFor === p.id;
+      return `<article class="project-card project-card-link${editingThis ? ' is-editing-card' : ''}">
+        <a class="project-cover" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Ouvrir ${esc(p.title)}">${coverInner}</a>
+        <button type="button" class="card-edit${editingThis ? ' is-on' : ''}" data-edit-project="${esc(p.id)}" aria-label="${editingThis ? 'Terminer la modification' : 'Modifier les textes de l’activité'}" title="${editingThis ? 'Terminer' : 'Modifier les textes de l’activité'}"><svg class="ico"><use href="#${editingThis ? 'i-check' : 'i-pen'}"/></svg></button>
+        <div class="project-body">
+          ${body}
+          <div class="project-actions">
+            <a class="btn btn-primary btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Ouvrir l’expérience<svg class="ico"><use href="#i-arrow-right"/></svg></a>
+          </div>
+        </div>
+      </article>`;
+    }
+    return `<article class="project-card">
+      <button class="project-cover" data-project-open="${p.id}" aria-label="Ouvrir la fiche ${esc(p.title)}">${coverInner}</button>
+      <div class="project-body">
+        ${body}
+        <div class="project-actions">
+          <button class="btn btn-ghost btn-sm" data-project-open="${p.id}"><svg class="ico"><use href="#i-layers"/></svg>Fiche et structure</button>
+          <button class="btn btn-primary btn-sm" data-project-launch="${p.id}">Lancer l’enquête<svg class="ico"><use href="#i-arrow-right"/></svg></button>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function projectView(project) {
+    const read = (field) => {
+      const value = textOverrides[project.id + ':' + field];
+      return typeof value === 'string' && value.trim() ? value : project[field] || '';
+    };
+    return { ...project, title: read('title'), subtitle: read('subtitle'), description: read('description') };
+  }
+
+  function editAttr(project, field) {
+    if (!editTexts && editTextsFor !== project.id) return '';
+    return ' contenteditable="true" spellcheck="false" data-text="' + esc(project.id) + ':' + field + '"';
+  }
+
+  function levelTiles(list, subjectId) {
+    const filter = subjectFilters[subjectId] || 'all';
+    const tiles = [
+      { id: 'all', label: 'Toutes les classes', count: list.length },
+      ...LIBRARY_LEVELS.map((level) => ({ id: level, label: level, count: list.filter((p) => p.level === level).length }))
+    ];
+    return tiles
+      .map(
+        (tile) => `<button type="button" class="level-folder${filter === tile.id ? ' is-on' : ''}" data-level="${esc(tile.id)}" data-subject="${esc(subjectId)}">
+          <svg class="ico"><use href="#i-folder"/></svg>
+          <span><strong>${esc(tile.label)}</strong><small>${tile.count} expérience${tile.count > 1 ? 's' : ''}</small></span>
+        </button>`
+      )
+      .join('');
+  }
+
+  function renderLibrarySections() {
+    const mount = $('#subject-sections');
+    if (!mount) return;
+    const all = D.PROJECTS || [];
+    mount.innerHTML = LIBRARY_SUBJECTS.map((subject) => {
+      const list = all.filter((project) => (project.subject || 'histoire') === subject.id);
+      const filter = subjectFilters[subject.id] || 'all';
+      const visible = filter === 'all' ? list : list.filter((project) => project.level === filter);
+      const cards = visible.length
+        ? visible.map(projectCard).join('')
+        : `<div class="empty-grid"><div class="empty-card"><span class="empty-icon"><svg class="ico"><use href="#${subject.icon}"/></svg></span>
+             <h3>Rien encore${filter === 'all' ? '' : ' en ' + esc(filter)}.</h3>
+             <p>Les prochaines expériences de ${esc(subject.label.toLowerCase())} viendront se ranger ici.</p>
+           </div></div>`;
+      return `<section class="subject-block subject-${subject.id}">
+        <img class="subject-art" src="${subject.art}" alt="" aria-hidden="true">
+        <header class="subject-head">
+          <span class="subject-icon" aria-hidden="true"><svg class="ico"><use href="#${subject.icon}"/></svg></span>
+          <div class="subject-copy">
+            <h2>${esc(subject.label)}</h2>
+            <p>${esc(subject.line)}</p>
+          </div>
+          <span class="subject-count">${list.length} expérience${list.length > 1 ? 's' : ''}</span>
+        </header>
+        <div class="level-folders">${levelTiles(list, subject.id)}</div>
+        <div class="project-grid">${cards}</div>
+      </section>`;
+    }).join('');
+  }
+
+  function renderProjects() {
+    const all = D.PROJECTS || [];
+    const section = $('#projects-section');
+    if (section) section.style.display = all.length ? '' : 'none';
+    if (LIBRARY_ONLY) {
+      renderLibrarySections();
+    } else {
+      const grid = $('#project-grid');
+      if (grid) grid.innerHTML = all.map(projectCard).join('');
+    }
+    const count = $('#project-count');
+    if (count) {
+      count.textContent = LIBRARY_ONLY
+        ? 'Choisis une matière, une classe, puis une expérience.'
+        : all.length
+          ? `${plural(all.length, 'projet', 'projets')} prêt${all.length > 1 ? 's' : ''} à lancer, à côté de vos séances.`
+          : 'Des enquêtes prêtes à lancer.';
+    }
+    const heading = section ? section.querySelector('.section-head h2') : null;
+    if (heading) heading.textContent = LIBRARY_ONLY ? 'Mes expériences' : 'Projets interactifs';
+    const badge = section ? section.querySelector('.badge-ready') : null;
+    if (badge && LIBRARY_ONLY) badge.textContent = 'Bibliothèque';
+  }
+
+  function renderLibrary() {
+    const sorted = state.sessions.slice().sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    renderProjects();
+    if (LIBRARY_ONLY) {
+      document.body.classList.add('library-only');
+      return;
+    }
+    const resumeSection = $('#resume-section');
+    if (resumeSection) resumeSection.style.display = state.sessions.length >= 2 ? '' : 'none';
+    const resume = sorted.slice(0, 2);
+    $('#resume-grid').innerHTML = resume.length
+      ? resume.map((s) => sessionCard(s, true)).join('')
+      : `<button class="resume-empty" data-go="import"><svg class="ico"><use href="#i-plus"/></svg><span><strong>Créez votre première séance</strong><small>Un titre suffit pour commencer.</small></span></button>`;
+
+    const count = state.sessions.length;
+    const drafts = state.sessions.filter((s) => (s.status || 'Brouillon') !== 'Prête').length;
+    const libCount = $('#lib-count');
+    if (libCount) libCount.textContent = `${count} séance${count > 1 ? 's' : ''} · ${drafts} brouillon${drafts > 1 ? 's' : ''}`;
+
+    if (!count) {
+      $('#session-grid').innerHTML = `<div class="empty-grid">
+        <div class="empty-card"><span class="empty-icon"><svg class="ico"><use href="#i-spark"/></svg></span>
+          <h3>Votre atelier est vide.</h3><p>Créez une séance, ajoutez un quiz, une frise, des cartes. Tout est enregistré sur cet appareil.</p>
+          <button class="btn btn-primary" data-go="import"><svg class="ico"><use href="#i-plus"/></svg>Nouvelle séance</button>
+        </div></div>`;
+      return;
+    }
+    $('#session-grid').innerHTML = sorted.map((s) => sessionCard(s)).join('') + `<button class="session-card create-card" data-go="import">
+      <span class="create-inner"><span class="create-plus"><svg class="ico"><use href="#i-plus"/></svg></span><strong>Nouvelle séance</strong><small>Partir d’un titre ou de documents</small></span>
+    </button>`;
+    applyLibraryFilter();
+  }
+
+  function applyLibraryFilter() {
+    const q = ($('.search input')?.value || '').trim().toLowerCase();
+    const filter = state.libraryFilter;
+    $$('[data-session-card]').forEach((card) => {
+      const text = card.textContent.toLowerCase();
+      const subj = card.dataset.subject;
+      const okSearch = !q || text.includes(q);
+      const okFilter = filter === 'all' || subj === filter;
+      card.style.display = okSearch && okFilter ? '' : 'none';
+    });
+  }
+
+  /* ------------------------------------------------------------
+     Import
+     ------------------------------------------------------------ */
+  function renderFiles() {
+    const list = $('#file-list');
+    if (!list) return;
+    if (!state.importFiles.length) {
+      list.innerHTML = `<li class="file-empty"><span class="file-icon doc"><svg class="ico"><use href="#i-folder"/></svg></span><span><strong>Aucun document joint</strong><small>Vous pouvez créer la séance maintenant et ajouter vos documents plus tard.</small></span></li>`;
+      return;
+    }
+    list.innerHTML = state.importFiles.map((f, i) => `<li class="file-item">
+      <span class="file-icon ${f.type}"><svg class="ico"><use href="#i-${f.type === 'img' ? 'image' : f.type === 'link' ? 'link' : 'doc'}"/></svg></span>
+      <span style="flex:1;min-width:0"><span class="file-name">${esc(f.name)}</span><span class="file-meta">${esc(f.meta)}</span></span>
+      <span class="file-ok"><svg class="ico"><use href="#i-check"/></svg></span>
+      <button class="file-remove" data-remove-file="${i}" aria-label="Retirer ${esc(f.name)}"><svg class="ico"><use href="#i-close"/></svg></button>
+    </li>`).join('');
+  }
+
+  function addImportFiles(files) {
+    Array.from(files || []).forEach((f) => {
+      const ext = f.name.split('.').pop().toLowerCase();
+      const type = ['jpg', 'jpeg', 'png', 'heic', 'webp'].includes(ext) ? 'img' : ext === 'pdf' ? 'pdf' : 'doc';
+      const size = f.size ? (f.size > 1e6 ? (f.size / 1e6).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(f.size / 1024)) + ' Ko') : '—';
+      state.importFiles.push({ name: f.name, meta: `${size} · joint`, type, size: f.size || 0 });
+    });
+    renderFiles();
+  }
+
+  function renderTemplates() {
+    const host = $('#template-grid');
+    if (!host) return;
+    host.innerHTML = Object.entries(D.TEMPLATES).filter(([k]) => k !== 'blank').map(([k, t]) => `
+      <button class="template-option ${state.importOpts.template === k ? 'is-on' : ''}" data-template="${k}" aria-pressed="${state.importOpts.template === k}">
+        <span class="template-check"><svg class="ico"><use href="#i-check"/></svg></span>
+        <span><strong>${esc(t.label)}</strong><small>${esc(t.description)}</small></span>
+      </button>`).join('');
+  }
+
+  function updateEstimate() {
+    const t = D.TEMPLATES[state.importOpts.template] || D.TEMPLATES.decouverte;
+    const includeQuiz = !$('#opt-quiz') || $('#opt-quiz').checked;
+    const hasQuiz = t.pages.includes('quiz');
+    const count = t.pages.length + (includeQuiz && !hasQuiz ? 1 : 0) - (!includeQuiz && hasQuiz ? 1 : 0);
+    const q = includeQuiz ? '1 quiz' : 'sans quiz';
+    const title = $('#estimate-title');
+    const sub = $('#estimate-sub');
+    if (title) title.textContent = `≈ ${count} page${count > 1 ? 's' : ''} · ${q}`;
+    if (sub) sub.textContent = `structure ${t.label}`;
+  }
+
+  function fillImportForm() {
+    const t = $('#session-title');
+    if (t) t.value = state.importOpts.title;
+    const level = $('#level');
+    if (level) level.value = state.importOpts.level;
+    $$('[data-seg="subject"] button').forEach((b) => b.classList.toggle('is-on', b.dataset.value === state.importOpts.subject));
+    $$('[data-seg="duration"] button').forEach((b) => b.classList.toggle('is-on', Number(b.dataset.value) === Number(state.importOpts.duration)));
+    renderTemplates();
+    updateEstimate();
+  }
+
+  function createFromImport(blank = false) {
+    const template = blank ? 'blank' : state.importOpts.template;
+    const opts = {
+      title: ($('#session-title')?.value || '').trim() || 'Nouvelle séance',
+      subject: state.importOpts.subject,
+      level: state.importOpts.level,
+      duration: state.importOpts.duration,
+      template,
+      attachments: blank ? [] : state.importFiles.map((f) => f.name)
+    };
+    const s = D.createSession(opts);
+    s.coverWord = opts.level.toUpperCase();
+    if (!blank) {
+      const includeQuiz = !$('#opt-quiz') || $('#opt-quiz').checked;
+      let quiz = s.pages.find((p) => p.kind === 'quiz');
+      if (!includeQuiz && quiz) s.pages = s.pages.filter((p) => p.kind !== 'quiz');
+      if (includeQuiz && !quiz) {
+        quiz = D.createPage('quiz');
+        const synth = s.pages.findIndex((p) => p.kind === 'synthesis');
+        s.pages.splice(synth >= 0 ? synth : s.pages.length, 0, quiz);
+      }
+      if (includeQuiz && quiz) {
+        quiz.data.questions = [{
+          q: 'Quelle question voulez-vous poser ?',
+          options: ['La bonne réponse', 'Une autre réponse', 'Une troisième réponse'],
+          correct: 0,
+          good: 'Bonne réponse !',
+          bad: 'Ce n’est pas la bonne réponse.'
+        }];
+      }
+      s.attachments = opts.attachments;
+    }
+    state.sessions.push(s);
+    state.currentId = s.id;
+    state.pageIndex = 0;
+    state.importFiles = [];
+    state.importOpts.title = '';
+    save(true);
+    if (blank) {
+      go('editor');
+      toast('Séance créée. Ajoutez vos pages et vos questions.');
+    } else {
+      go('generate');
+      startGeneration(s);
+    }
+  }
+
+  function startGeneration(newSession) {
+    clearGeneration();
+    state.currentId = newSession.id;
+    state.pageIndex = 0;
+    const sub = $('#gen-sub');
+    if (sub) sub.textContent = `${subjectLabel(newSession)} · ${newSession.level} · ${newSession.duration} min · ${newSession.attachments.length} document(s)`;
+    const steps = $$('#gen-steps li');
+    steps.forEach((li) => li.classList.remove('is-done', 'is-active'));
+    $('#gen-bar').style.width = '4%';
+    $('#gen-note').textContent = 'Vous pourrez tout modifier ensuite.';
+    const delays = [250, 700, 1150, 1600, 2050];
+    const widths = [18, 38, 60, 82, 100];
+    delays.forEach((d, k) => {
+      state.genTimers.push(setTimeout(() => {
+        steps.forEach((li, j) => { li.classList.toggle('is-done', j < k); li.classList.toggle('is-active', j === k); });
+        if (k === delays.length - 1) steps.forEach((li) => { li.classList.add('is-done'); li.classList.remove('is-active'); });
+        $('#gen-bar').style.width = widths[k] + '%';
+        if (k === delays.length - 1) {
+          $('#gen-note').textContent = 'Séance prête. Ouverture de l’éditeur…';
+          state.genTimers.push(setTimeout(() => go('editor'), 420));
+        }
+      }, d));
+    });
+  }
+
+  function clearGeneration() {
+    state.genTimers.forEach(clearTimeout);
+    state.genTimers = [];
+  }
+
+  /* ------------------------------------------------------------
+     Éditeur
+     ------------------------------------------------------------ */
+  function renderPageList() {
+    const s = session();
+    if (!s) return;
+    $('#page-list').innerHTML = E.pageList(s, state.pageIndex);
+    const active = $('#page-list .page-item.is-on');
+    const host = $('#page-list').closest('.editor-pages');
+    if (active && host && window.innerWidth <= 1180) {
+      host.scrollTo({ left: Math.max(0, active.offsetLeft - 24), behavior: 'smooth' });
+    }
+    const planMeta = $('#plan-meta');
+    if (planMeta) planMeta.textContent = `${s.pages.length} page${s.pages.length > 1 ? 's' : ''} · ${s.pages.reduce((n, p) => n + (Number(p.minutes) || 0), 0)} min`;
+  }
+
+  function renderCanvas() {
+    const s = session();
+    const p = page();
+    if (!s || !p) return;
+    const canvas = $('#canvas-slide');
+    if (!canvas) return;
+    canvas.innerHTML = S.renderSlide(p, Math.min(state.pageIndex, s.pages.length - 1), s);
+    const label = $('#canvas-label');
+    if (label) label.textContent = `Page ${state.pageIndex + 1} · ${p.name}`;
+  }
+
+  function renderInspector() {
+    const s = session();
+    const p = page();
+    const host = $('#inspector');
+    if (!s || !p || !host) return;
+    const sc = host.scrollTop;
+    host.innerHTML = E.inspector(p, s, state.tab);
+    host.scrollTop = sc;
+  }
+
+  function renderEditor(full = true) {
+    const s = session();
+    if (!s) return;
+    state.pageIndex = Math.max(0, Math.min(state.pageIndex, s.pages.length - 1));
+    $('#editor-title').textContent = s.title;
+    $('#editor-crumb').textContent = `Bibliothèque / ${subjectLabel(s)} ${s.level}`;
+    const st = $('#editor-status');
+    st.textContent = s.status || 'Brouillon';
+    st.className = `badge ${s.status === 'Prête' ? 'badge-ready' : 'badge-draft'}`;
+    renderPageList();
+    renderCanvas();
+    if (full) renderInspector();
+  }
+
+  function selectPage(i) {
+    const s = session();
+    if (!s) return;
+    state.pageIndex = Math.max(0, Math.min(i, s.pages.length - 1));
+    state.tab = 'content';
+    renderEditor(true);
+    $('#canvas-frame')?.scrollTo?.({ top: 0 });
+  }
+
+  function refreshAfterEdit() {
+    renderCanvas();
+    renderPageList();
+    save();
+  }
+
+  function setPath(obj, path, value) {
+    const keys = path.split('.');
+    let o = obj;
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (o[keys[i]] == null || typeof o[keys[i]] !== 'object') o[keys[i]] = {};
+      o = o[keys[i]];
+    }
+    o[keys[keys.length - 1]] = value;
+  }
+
+  function splitValue(raw, mode) {
+    if (mode === 'lines') return raw.split('\n').map((v) => v.trim()).filter(Boolean);
+    if (mode === 'csv') return raw.split(',').map((v) => v.trim()).filter(Boolean);
+    return raw;
+  }
+
+  /* ------------------------------------------------------------
+     Panneau d'accès professeur
+     ------------------------------------------------------------ */
+  function updateProfGate(g) {
+    const pill = $('#prof-gate-pill');
+    const btn = $('#prof-gate-btn');
+    const note = $('#prof-gate-note');
+    if (!pill || !btn) return;
+    const open = !g.known ? true : g.open;
+    pill.textContent = !g.known ? 'Connexion…' : open ? 'Accès ouvert' : 'Accès fermé';
+    pill.className = 'badge ' + (open ? 'is-open' : 'is-closed');
+    btn.textContent = open ? 'Fermer l’accès' : 'Ouvrir l’accès';
+    btn.className = 'btn btn-lg ' + (open ? 'btn-danger' : 'btn-primary');
+    if (note) {
+      note.textContent = g.updatedAt
+        ? `Dernier changement : ${new Date(g.updatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.`
+        : 'Le changement s’applique en quelques secondes.';
+    }
+  }
+
+  function showPublishedQr(s) {
+    const zone = $('#prof-qr-zone');
+    const qr = $('#prof-qr');
+    const codeEl = $('#prof-code-value');
+    if (!zone || !qr) return;
+    if (!s || !s.liveCode) { zone.hidden = true; return; }
+    zone.hidden = false;
+    if (codeEl) codeEl.textContent = s.liveCode;
+    KleoLive.makeQR(qr, KleoLive.joinURL(s.liveCode));
+    const copy = $('#prof-copy');
+    if (copy) copy.dataset.link = KleoLive.joinURL(s.liveCode);
+  }
+
+  function renderProf() {
+    const login = $('#prof-login');
+    const dash = $('#prof-dashboard');
+    if (!login || !dash) return;
+    const authed = sessionStorage.getItem('kleo_teacher') === '1';
+    login.hidden = authed;
+    dash.hidden = !authed;
+    if (!authed) return;
+
+    updateProfGate(KleoLive.gateState());
+    renderProfProjects();
+  }
+
+  function projectIsOpen(projectId) {
+    if (!window.KleoLive) return true;
+    const st = KleoLive.projectState(projectId);
+    if (!st) return true;
+    return st.open !== false;
+  }
+
+  function renderProfProjects() {
+    const mount = $('#prof-projects');
+    if (!mount) return;
+    const projects = D.PROJECTS || [];
+    mount.innerHTML = projects
+      .map((p) => {
+        const open = projectIsOpen(p.id);
+        return `<article class="panel prof-card prof-exp">
+          <div class="prof-card-head">
+            <div><span class="badge badge-terre">${esc(p.level)} · ${esc(p.duration)} min</span><h2>${esc(p.title)}</h2></div>
+            <span class="badge ${open ? 'is-open' : 'is-closed'}">${open ? 'Ouverte' : 'Fermée'}</span>
+          </div>
+          <div class="prof-exp-body">
+            <div class="qr-box" id="prof-qr-${esc(p.id)}"></div>
+            <div class="prof-exp-info">
+              <p class="meta">${esc(p.subtitle)}</p>
+              <p class="prof-link">${esc(p.url)}</p>
+              <div class="prof-exp-actions">
+                <button class="btn btn-primary btn-sm" data-prof-qr="${esc(p.id)}"><svg class="ico"><use href="#i-expand"/></svg>QR en grand</button>
+                <button class="btn btn-ghost btn-sm" data-prof-copy="${esc(p.id)}">Copier le lien</button>
+                <button class="btn btn-ghost btn-sm" data-prof-open="${esc(p.id)}">Ouvrir</button>
+                <button class="btn btn-${open ? 'ghost' : 'primary'} btn-sm" data-prof-toggle="${esc(p.id)}">${open ? 'Fermer cette expérience' : 'Rouvrir cette expérience'}</button>
+              </div>
+              ${p.session ? sessionBlock(p) : ''}
+            </div>
+          </div>
+        </article>`;
+      })
+      .join('');
+    projects.forEach((p) => {
+      const box = document.getElementById('prof-qr-' + p.id);
+      if (box) KleoLive.makeQR(box, p.url, 180);
+      if (p.session) {
+        const code = sessionCodes()[p.id];
+        const sessionQr = document.getElementById('prof-session-qr-' + p.id);
+        if (code && sessionQr) KleoLive.makeQR(sessionQr, studentSessionLink(p, code), 160);
+      }
+    });
+  }
+
+  function sessionBlock(project) {
+    const code = sessionCodes()[project.id];
+    if (!code) {
+      return '<div class="prof-session">'
+        + '<p class="meta">Aucune session ouverte. Crée un code : les binômes l\'utilisent pour envoyer leur copie.</p>'
+        + '<button class="btn btn-primary btn-sm" data-create-session="' + esc(project.id) + '">Créer un code de session</button>'
+        + '<button class="btn btn-ghost btn-sm" data-open-bareme="' + esc(project.id) + '">Barème</button>'
+        + '</div>';
+    }
+    return '<div class="prof-session">'
+      + '<p class="meta">Code de session <strong class="prof-session-code">' + esc(code) + '</strong></p>'
+      + '<div class="qr-box" id="prof-session-qr-' + esc(project.id) + '"></div>'
+      + '<div class="prof-exp-actions">'
+      + '<button class="btn btn-ghost btn-sm" data-copy-session="' + esc(project.id) + '">Copier le lien élèves</button>'
+      + '<button class="btn btn-primary btn-sm" data-open-teacher="' + esc(project.id) + '">Corriger les copies</button>'
+      + '<button class="btn btn-ghost btn-sm" data-open-bareme="' + esc(project.id) + '">Barème</button>'
+      + '<button class="btn btn-ghost btn-sm" data-new-session="' + esc(project.id) + '">Nouveau code</button>'
+      + '</div>'
+      + '<p class="meta tiny">Les élèves ouvrent le lien ou tapent le code dans « Envoyer au professeur ». Les copies arrivent dans Correction.</p>'
+      + '</div>';
+  }
+
+  function openQrScreen(text, title) {
+    const screen = $('#qr-screen');
+    const box = $('#qr-screen-box');
+    if (!screen || !box) return;
+    const titleEl = $('#qr-screen-title');
+    const codeEl = $('#qr-screen-code');
+    if (titleEl) titleEl.textContent = title || 'Scanner pour ouvrir';
+    if (codeEl) codeEl.textContent = text;
+    box.innerHTML = '';
+    KleoLive.makeQR(box, text, 520);
+    screen.hidden = false;
+    document.body.classList.add('qr-open');
+  }
+
+  function closeQrScreen() {
+    const screen = $('#qr-screen');
+    if (!screen) return;
+    screen.hidden = true;
+    document.body.classList.remove('qr-open');
+  }
+
+  /* ------------------------------------------------------------
+     Mode séance
+     ------------------------------------------------------------ */
+  function openViewer(start = 0) {
+    const s = session();
+    if (!s) { toast('Créez d’abord une séance.'); return; }
+    state.viewer = true;
+    state.viewerReturn = state.screen === 'editor' ? 'editor' : 'library';
+    state.quizStates = {};
+    $('#screen-viewer').hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('#v-title').textContent = s.title;
+    $('#v-sub').textContent = `${subjectLabel(s)} · ${s.level}`;
+    $('#summary-meta').textContent = `${s.duration} min · ${s.pages.length} pages`;
+    $('#deck').innerHTML = s.pages.map((p, i) => `<div class="slide-frame" data-frame="${i}">${S.renderSlide(p, i, s)}</div>`).join('');
+    $('#v-dots').innerHTML = s.pages.map((p, i) => `<button data-dot="${i}" aria-label="Aller à la page ${i + 1} : ${esc(p.name)}"></button>`).join('');
+    $('#summary-list').innerHTML = s.pages.map((p, i) => `<li><button class="summary-item" data-page-goto="${i}"><span class="n">${pad(i + 1)}</span><span class="t">${esc(p.name)}</span><span class="d">${Number(p.minutes) || 0} min</span></button></li>`).join('');
+    s.pages.forEach((p) => { if (p.kind === 'quiz') paintQuiz(p); });
+    setViewerPage(start);
+    if (location.hash !== '#/viewer/' + start) location.hash = '#/viewer/' + start;
+  }
+
+  function closeViewer() {
+    if (!state.viewer) return;
+    state.viewer = false;
+    $('#screen-viewer').hidden = true;
+    document.body.style.overflow = '';
+    closeDrawer();
+    const target = '#/' + state.viewerReturn;
+    if (location.hash !== target) location.hash = target;
+    else showScreen(state.viewerReturn);
+  }
+
+  function viewerSession() { return session(); }
+
+  function setViewerPage(index) {
+    const s = viewerSession();
+    if (!s) return;
+    const i = Math.max(0, Math.min(Number(index) || 0, s.pages.length - 1));
+    state.viewerPage = i;
+    $$('#deck .slide-frame').forEach((f, k) => f.classList.toggle('is-active', k === i));
+    $$('#v-dots button').forEach((b, k) => {
+      b.classList.toggle('is-on', k === i);
+      b.setAttribute('aria-current', k === i ? 'page' : 'false');
+    });
+    $$('.summary-item').forEach((b, k) => b.classList.toggle('is-on', k === i));
+    $('#v-count').textContent = `${pad(i + 1)} / ${pad(s.pages.length)}`;
+    $('#v-bar').style.width = `${((i + 1) / s.pages.length) * 100}%`;
+    const p = s.pages[i];
+    const n = $('#notes-content');
+    if (n) n.innerHTML = `<h3>${pad(i + 1)} · ${esc(p.name)}</h3><p>${esc(p.note || 'Aucune note pour cette page. Ajoutez-en dans l’onglet « Page » de l’éditeur.')}</p><p class="meta tiny">Durée conseillée : ${Number(p.minutes) || 0} min</p>`;
+    const active = $('#deck .slide-frame.is-active');
+    if (active) active.scrollTop = 0;
+  }
+
+  function step(delta) {
+    const s = viewerSession();
+    if (!s) return;
+    const next = state.viewerPage + delta;
+    if (next < 0 || next >= s.pages.length) return;
+    setViewerPage(next);
+    history.replaceState(null, '', '#/viewer/' + next);
+  }
+
+  function paintQuiz(p) {
+    const s = viewerSession();
+    const qs = state.quizStates[p.id] || { index: 0, answers: {}, done: false };
+    state.quizStates[p.id] = qs;
+    const areas = $$(`[data-quiz-area][data-page-id="${p.id}"]`);
+    areas.forEach((area) => { area.innerHTML = S.quizHTML(p, qs); });
+  }
+
+  /* ------------------------------------------------------------
+     Modales
+     ------------------------------------------------------------ */
+  function download(name, content, type = 'application/json') {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function shareURL(s) {
+    return `${location.href.split('#')[0]}#/partage/${D.encodeSession(s)}`;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    return Promise.resolve();
+  }
+
+  function openModal(kind, payload) {
+    const root = $('#modal-root');
+    if (kind === 'publish') {
+      const s = session();
+      if (!s) return;
+      const link = shareURL(s);
+      const tooLong = link.length > 12000;
+      root.innerHTML = `<div class="modal-root" data-backdrop>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
+          <div class="modal-head"><div><h2 id="m-title">Partager la séance</h2><p>Un lien, un fichier : la séance s’ouvre sans compte.</p></div>
+          <button class="icon-btn" data-close-modal aria-label="Fermer"><svg class="ico"><use href="#i-close"/></svg></button></div>
+          <div class="modal-body">
+            <div class="share-link"><span id="share-link-text">${esc(link)}</span><button class="btn btn-soft btn-sm" data-copy-link>Copier</button></div>
+            <div class="share-row">
+              <div class="share-art"><svg class="ico"><use href="#i-share"/></svg></div>
+              <div><strong>Lien autonome</strong><p>La séance entière est encodée dans le lien. Idéal pour envoyer par mail ou déposer dans l’ENT.</p></div>
+            </div>
+            ${tooLong ? `<p class="form-warn">Ce lien est long. Préférez le fichier .json pour un partage fiable.</p>` : ''}
+            <div class="share-row">
+              <div class="share-art"><svg class="ico"><use href="#i-qr"/></svg></div>
+              <div><strong>QR pour la classe</strong><p>Publiez la séance depuis le panneau d’accès pour obtenir un QR court à scanner.</p></div>
+              <button class="btn btn-soft btn-sm" data-go-prof>Ouvrir</button>
+            </div>
+            <div class="share-options">
+              <div class="share-opt"><div><span>Fichier de la séance</span><small>Réimportable dans Clio</small></div><button class="btn btn-soft btn-sm" data-export-json><svg class="ico"><use href="#i-download"/></svg>JSON</button></div>
+              <div class="share-opt"><div><span>Tester le lien</span><small>Ouvre le lien dans un nouvel onglet</small></div><button class="btn btn-soft btn-sm" data-open-share>Ouvrir</button></div>
+              <div class="share-opt"><div><span>Nom de la séance</span><small>${esc(s.title)}</small></div><span class="badge badge-soft">${s.pages.length} pages</span></div>
+            </div>
+          </div>
+          <div class="modal-foot"><button class="btn btn-primary" data-close-modal>Terminé</button></div>
+        </div>
+      </div>`;
+      return;
+    }
+    if (kind === 'zoom-doc') {
+      const viewed = state.viewer ? viewerSession().pages[state.viewerPage] : page();
+      const d = viewed && viewed.kind === 'document' ? viewed.data : {};
+      root.innerHTML = `<div class="modal-root" data-backdrop>
+        <div class="modal modal-doc" role="dialog" aria-modal="true" aria-labelledby="m-doc">
+          <div class="modal-head"><div><h2 id="m-doc">${esc(d.stamp || 'Document')}</h2><p>${esc(d.source || '')}</p></div><button class="icon-btn" data-close-modal aria-label="Fermer"><svg class="ico"><use href="#i-close"/></svg></button></div>
+          <div class="modal-body"><div class="doc-zoom"><span class="doc-stamp">${esc(d.stamp || 'Document')}</span><blockquote>${esc(d.quote || '')}</blockquote><p class="doc-src">${esc(d.source || '')}</p></div></div>
+          <div class="modal-foot"><button class="btn btn-primary" data-close-modal>J’ai lu</button></div>
+        </div>
+      </div>`;
+      return;
+    }
+    if (kind === 'add-page') {
+      root.innerHTML = `<div class="modal-root" data-backdrop>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-add">
+          <div class="modal-head"><div><h2 id="m-add">Ajouter une page</h2><p>Choisissez ce que la page doit faire apprendre.</p></div><button class="icon-btn" data-close-modal aria-label="Fermer"><svg class="ico"><use href="#i-close"/></svg></button></div>
+          <div class="modal-body"><div class="block-grid">${E.addPageGrid()}</div></div>
+        </div>
+      </div>`;
+      return;
+    }
+    if (kind === 'session') {
+      const s = session();
+      if (!s) return;
+      root.innerHTML = `<div class="modal-root" data-backdrop>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-session">
+          <div class="modal-head"><div><h2 id="m-session">Réglages de la séance</h2><p>Le titre et le cadrage général.</p></div><button class="icon-btn" data-close-modal aria-label="Fermer"><svg class="ico"><use href="#i-close"/></svg></button></div>
+          <div class="modal-body">
+            <label class="efield"><span>Titre</span><input class="einput" data-session-field="title" value="${esc(s.title)}"></label>
+            <div class="efields">
+              <label class="efield half"><span>Matière</span><select class="einput" data-session-field="subject">${Object.entries(D.SUBJECTS).map(([k, v]) => `<option value="${k}" ${s.subject === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
+              <label class="efield half"><span>Niveau</span><input class="einput" data-session-field="level" value="${esc(s.level)}"></label>
+            </div>
+            <div class="efields">
+              <label class="efield half"><span>Durée (min)</span><input class="einput" type="number" min="5" max="300" data-session-field="duration" value="${Number(s.duration) || 55}"></label>
+              <label class="efield half"><span>Motif de couverture</span><input class="einput" data-session-field="coverWord" value="${esc(s.coverWord || '')}" placeholder="1789, 4E, VOTE…"></label>
+            </div>
+            <label class="efield"><span>Thème</span><input class="einput" data-session-field="theme" value="${esc(s.theme || '')}" placeholder="Le XVIIIe siècle, Lumières et révolutions"></label>
+            <label class="efield"><span>Statut</span><select class="einput" data-session-field="status"><option ${s.status !== 'Prête' ? 'selected' : ''}>Brouillon</option><option ${s.status === 'Prête' ? 'selected' : ''}>Prête</option></select></label>
+          </div>
+          <div class="modal-foot"><button class="btn btn-ghost" data-close-modal>Annuler</button><button class="btn btn-primary" data-save-session>Enregistrer</button></div>
+        </div>
+      </div>`;
+      return;
+    }
+    if (kind === 'project') {
+      const pr = (D.PROJECTS || []).find((x) => x.id === payload);
+      if (!pr) return;
+      const subject = (D.SUBJECTS[pr.subject] || D.SUBJECTS.histoire).label;
+      root.innerHTML = `<div class="modal-root" data-backdrop>
+        <div class="modal modal-project" role="dialog" aria-modal="true" aria-labelledby="m-project">
+          <button class="icon-btn project-close" data-close-modal aria-label="Fermer"><svg class="ico"><use href="#i-close"/></svg></button>
+          <div class="project-hero">
+            <img src="${esc(pr.cover)}" alt="Aperçu de ${esc(pr.title)}">
+            <div class="project-hero-text">
+              <span class="project-hero-kicker">Projet interactif · ${esc(subject)} · ${esc(pr.level)}</span>
+              <h2 id="m-project">${esc(pr.title)}</h2>
+              <p>${esc(pr.subtitle)}</p>
+            </div>
+          </div>
+          <div class="modal-body">
+            <p class="project-long">${esc(pr.description)}</p>
+            <div class="project-facts">
+              <span><strong>${pr.questions}</strong><small>questions</small></span>
+              <span><strong>${pr.acts}</strong><small>actes</small></span>
+              <span><strong>${pr.duration} min</strong><small>en classe</small></span>
+              <span><strong>${esc(pr.level)}</strong><small>niveau</small></span>
+            </div>
+            <div class="project-structure">
+              <h3>Structure de l’enquête</h3>
+              <ol>${(pr.phases || []).map((ph) => `<li><strong>${esc(ph.title)}</strong><span>${esc(ph.detail)}</span></li>`).join('')}</ol>
+            </div>
+            <div class="project-tags">${(pr.tags || []).map((tg) => `<span>${esc(tg)}</span>`).join('')}</div>
+            <p class="project-credit">${esc(pr.credit)}</p>
+          </div>
+          <div class="modal-foot project-foot">
+            <button class="btn btn-ghost" data-project-teacher="${pr.id}"><svg class="ico"><use href="#i-users"/></svg>Tableau de bord prof</button>
+            <button class="btn btn-primary" data-project-launch="${pr.id}"><svg class="ico"><use href="#i-play"/></svg>Lancer l’enquête</button>
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+    if (kind === 'menu') {
+      const s = state.sessions.find((x) => x.id === payload);
+      if (!s) return;
+      root.innerHTML = `<div class="modal-root" data-backdrop>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-menu">
+          <div class="modal-head"><div><h2 id="m-menu">${esc(s.title)}</h2><p>${s.pages.length} pages · ${relDate(s.updatedAt)}</p></div><button class="icon-btn" data-close-modal aria-label="Fermer"><svg class="ico"><use href="#i-close"/></svg></button></div>
+          <div class="modal-body menu-list">
+            <button class="menu-row" data-open-session="${s.id}"><svg class="ico"><use href="#i-settings"/></svg><span><strong>Ouvrir l’éditeur</strong><small>Modifier les pages et le quiz</small></span></button>
+            <button class="menu-row" data-play="${s.id}"><svg class="ico"><use href="#i-play"/></svg><span><strong>Lancer la séance</strong><small>Mode plein écran</small></span></button>
+            <button class="menu-row" data-dup="${s.id}"><svg class="ico"><use href="#i-copy"/></svg><span><strong>Dupliquer</strong><small>Une copie indépendante</small></span></button>
+            <button class="menu-row" data-export-session="${s.id}"><svg class="ico"><use href="#i-download"/></svg><span><strong>Télécharger</strong><small>Fichier .json</small></span></button>
+            <button class="menu-row danger" data-del="${s.id}"><svg class="ico"><use href="#i-close"/></svg><span><strong>Supprimer</strong><small>Action définitive</small></span></button>
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+  }
+
+  function closeModal() { $('#modal-root').innerHTML = ''; }
+
+  /* ------------------------------------------------------------
+     Tiroirs et plein écran
+     ------------------------------------------------------------ */
+  function openDrawer(name) {
+    const d = $('#drawer-' + name);
+    if (!d) return;
+    $$('.drawer').forEach((x) => { x.hidden = true; x.classList.remove('is-open'); });
+    $('#drawer-scrim').hidden = false;
+    d.hidden = false;
+    requestAnimationFrame(() => d.classList.add('is-open'));
+  }
+  function closeDrawer() {
+    $$('.drawer').forEach((d) => { d.classList.remove('is-open'); setTimeout(() => { if (!d.classList.contains('is-open')) d.hidden = true; }, 280); });
+    const scrim = $('#drawer-scrim');
+    if (scrim) scrim.hidden = true;
+  }
+
+  function openInspector() {
+    $('#editor-inspector')?.classList.add('is-open');
+    const scrim = $('#inspector-scrim');
+    if (scrim) scrim.hidden = false;
+  }
+  function closeInspector() {
+    $('#editor-inspector')?.classList.remove('is-open');
+    const scrim = $('#inspector-scrim');
+    if (scrim) scrim.hidden = true;
+  }
+
+  /* ------------------------------------------------------------
+     Navigation
+     ------------------------------------------------------------ */
+  const SCREENS = ['library', 'import', 'generate', 'editor', 'prof', 'correction', 'settings'];
+  function parseHash() { return location.hash.replace(/^#\/?/, '') || 'library'; }
+
+  function teacherAuthed() { return sessionStorage.getItem('kleo_teacher') === '1'; }
+
+  function showScreen(name, arg) {
+    if (LIBRARY_ONLY && (name === 'import' || name === 'generate' || name === 'editor')) name = 'library';
+    if (name === 'correction' && !teacherAuthed()) {
+      afterLogin = { screen: 'correction', arg: arg || '' };
+      name = 'prof';
+    }
+    state.screen = name;
+    if (name !== 'generate') clearGeneration();
+    document.body.classList.toggle('is-editing', name === 'editor');
+    document.body.classList.toggle('is-prof', name === 'prof' || name === 'correction');
+    document.body.classList.toggle('is-correction', name === 'correction');
+    SCREENS.forEach((s) => $('#screen-' + s)?.classList.toggle('is-active', s === name));
+    $$('.rail-link').forEach((a) => a.classList.toggle('is-active', a.dataset.nav === name));
+    if (name === 'editor') { renderEditor(true); closeInspector(); }
+    if (name === 'library') renderLibrary();
+    if (name === 'import') { fillImportForm(); renderFiles(); }
+    if (name === 'prof') renderProf();
+    if (name === 'correction' && window.KleoCorrection) KleoCorrection.show(arg);
+    if (name === 'settings') renderSettings();
+    if (name !== 'viewer') window.scrollTo({ top: 0 });
+  }
+
+  function go(name) {
+    const target = '#/' + name;
+    if (location.hash === target) route();
+    else location.hash = target;
+  }
+
+  function joinSession(code) {
+    const clean = String(code || '').toUpperCase();
+    if (!clean) { showScreen('library'); return; }
+    const g = window.KleoLive ? KleoLive.gateState() : { known: true, open: true };
+    if (g.known && !g.open) { showScreen('library'); KleoLive.applyGate(); return; }
+    KleoLive.beginJoin();
+    toast('Ouverture de la séance…');
+    KleoLive.fetchSession(clean, (incoming) => {
+      if (!incoming || !Array.isArray(incoming.pages) || !incoming.pages.length) {
+        toast('Séance introuvable ou expirée. Demandez le QR au professeur.');
+        showScreen('library');
+        KleoLive.endJoin();
+        return;
+      }
+      incoming.id = 'live_' + clean;
+      incoming.updatedAt = D.now();
+      incoming.title = incoming.title || 'Séance de classe';
+      const existing = state.sessions.findIndex((s) => s.id === incoming.id);
+      if (existing >= 0) state.sessions[existing] = incoming;
+      else state.sessions.push(incoming);
+      state.currentId = incoming.id;
+      state.pageIndex = 0;
+      state.quizStates = {};
+      save(true);
+      renderLibrary();
+      openViewer(0);
+      KleoLive.endJoin();
+      toast('Séance chargée.');
+    });
+  }
+
+  function route() {
+    const [name, arg] = parseHash().split('/');
+    if (name === 'correction') { closeInspector(); showScreen('correction', parseHash().split('/').slice(1).join('/')); return; }
+    if (LIBRARY_ONLY && (name === 'import' || name === 'generate' || name === 'editor')) {
+      history.replaceState(null, '', '#/library');
+      showScreen('library');
+      return;
+    }
+    if (name === 'viewer') { openViewer(Number(arg) || 0); return; }
+    if (name === 'partage') {
+      const shared = D.decodeSession(arg || '');
+      if (!shared) { toast('Lien de partage invalide ou incomplet.'); showScreen('library'); return; }
+      if (state.sessions.some((s) => s.id === shared.id)) shared.id = D.uid('s');
+      state.sessions.push(shared);
+      state.currentId = shared.id;
+      save(true);
+      history.replaceState(null, '', '#/viewer/0');
+      showScreen('library');
+      openViewer(0);
+      toast('Séance importée depuis le lien. Elle est maintenant dans votre bibliothèque.');
+      return;
+    }
+    if (state.viewer) {
+      state.viewer = false;
+      $('#screen-viewer').hidden = true;
+      document.body.style.overflow = '';
+      closeDrawer();
+    }
+    closeInspector();
+    if (name === 'join') { joinSession(arg); return; }
+    if (name === 'generate' && !state.genTimers.length) {
+      showScreen(state.currentId ? 'editor' : 'library');
+      return;
+    }
+    if (SCREENS.includes(name)) showScreen(name);
+    else showScreen('library');
+  }
+
+  /* ------------------------------------------------------------
+     Événements
+     ------------------------------------------------------------ */
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+
+    if (t.closest('#qr-screen-close') || t.id === 'qr-screen') { closeQrScreen(); return; }
+
+    const editBtn = t.closest('#editTextsBtn');
+    if (editBtn) {
+      editTexts = !editTexts;
+      document.body.classList.toggle('is-editing-texts', editTexts);
+      editBtn.textContent = editTexts ? 'Terminer' : 'Modifier les textes';
+      renderProjects();
+      toast(editTexts ? 'Clique sur un texte pour le changer.' : 'Textes enregistrés.');
+      return;
+    }
+
+    const levelBtn = t.closest('[data-level]');
+    if (levelBtn) {
+      const subject = levelBtn.dataset.subject || 'histoire';
+      subjectFilters[subject] = levelBtn.dataset.level || 'all';
+      renderProjects();
+      return;
+    }
+
+    const profQr = t.closest('[data-prof-qr]');
+    if (profQr) {
+      const project = (D.PROJECTS || []).find((p) => p.id === profQr.dataset.profQr);
+      if (project) openQrScreen(project.url, project.title);
+      return;
+    }
+
+    const profCopy = t.closest('[data-prof-copy]');
+    if (profCopy) {
+      const project = (D.PROJECTS || []).find((p) => p.id === profCopy.dataset.profCopy);
+      if (project) {
+        navigator.clipboard?.writeText(project.url).then(
+          () => toast('Lien copié.'),
+          () => toast('Copie impossible sur ce navigateur.')
+        );
+      }
+      return;
+    }
+
+    const profOpen = t.closest('[data-prof-open]');
+    if (profOpen) {
+      const project = (D.PROJECTS || []).find((p) => p.id === profOpen.dataset.profOpen);
+      if (project) window.open(project.url, '_blank', 'noopener');
+      return;
+    }
+
+    const createSession = t.closest('[data-create-session]');
+    if (createSession) {
+      const project = (D.PROJECTS || []).find((p) => p.id === createSession.dataset.createSession);
+      if (!project) return;
+      createSession.disabled = true;
+      createSession.textContent = 'Création…';
+      createSessionCode(project).then(
+        (code) => {
+          saveSessionCode(project.id, code);
+          renderProfProjects();
+          toast('Code de session créé.');
+        },
+        () => {
+          createSession.disabled = false;
+          createSession.textContent = 'Créer un code de session';
+          toast('Création impossible. Vérifie la connexion.');
+        }
+      );
+      return;
+    }
+
+    const copySession = t.closest('[data-copy-session]');
+    if (copySession) {
+      const project = (D.PROJECTS || []).find((p) => p.id === copySession.dataset.copySession);
+      const code = project ? sessionCodes()[project.id] : null;
+      if (project && code) {
+        navigator.clipboard?.writeText(studentSessionLink(project, code)).then(
+          () => toast('Lien élèves copié.'),
+          () => toast('Copie impossible sur ce navigateur.')
+        );
+      }
+      return;
+    }
+
+    const openBareme = t.closest('[data-open-bareme]');
+    if (openBareme) { go('correction/bareme/' + openBareme.dataset.openBareme); return; }
+
+    const openTeacher = t.closest('[data-open-teacher]');
+    if (openTeacher) {
+      const project = (D.PROJECTS || []).find((p) => p.id === openTeacher.dataset.openTeacher);
+      const code = project ? sessionCodes()[project.id] : null;
+      go('correction' + (code ? '/' + code : ''));
+      return;
+    }
+
+    const newSession = t.closest('[data-new-session]');
+    if (newSession) {
+      const project = (D.PROJECTS || []).find((p) => p.id === newSession.dataset.newSession);
+      if (!project) return;
+      if (!window.confirm('Créer un nouveau code (pour une autre classe) ? Les copies de l’ancien code restent dans Correction.')) return;
+      newSession.disabled = true;
+      createSessionCode(project).then(
+        (code) => { saveSessionCode(project.id, code); renderProfProjects(); toast('Nouveau code de session créé.'); },
+        () => { newSession.disabled = false; toast('Création impossible. Vérifie la connexion.'); }
+      );
+      return;
+    }
+
+    const editProject = t.closest('[data-edit-project]');
+    if (editProject) {
+      e.preventDefault();
+      const id = editProject.dataset.editProject;
+      if (!teacherAuthed()) {
+        afterLogin = { edit: id };
+        go('prof');
+        toast('Entre le code professeur pour modifier les textes.');
+        return;
+      }
+      openProjectEdit(id);
+      return;
+    }
+
+    const profToggle = t.closest('[data-prof-toggle]');
+    if (profToggle) {
+      const project = (D.PROJECTS || []).find((p) => p.id === profToggle.dataset.profToggle);
+      if (!project) return;
+      const open = projectIsOpen(project.id);
+      profToggle.disabled = true;
+      KleoLive.publishProjectGate(project.id, !open, (err) => {
+        profToggle.disabled = false;
+        if (err) { toast('Connexion au serveur de classe impossible.'); return; }
+        toast(open ? 'Expérience fermée.' : 'Expérience rouverte.');
+        renderProfProjects();
+        renderProjects();
+      });
+      return;
+    }
+
+    if (t.closest('[data-go]')) { go(t.closest('[data-go]').dataset.go); return; }
+
+    const scrollEl = t.closest('[data-scroll]');
+    if (scrollEl) {
+      e.preventDefault();
+      const id = scrollEl.dataset.scroll;
+      if (state.screen !== 'library') go('library');
+      setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 260);
+      return;
+    }
+
+    const projectOpen = t.closest('[data-project-open]');
+    if (projectOpen) { openModal('project', projectOpen.dataset.projectOpen); return; }
+    if (t.closest('[data-go-prof]')) { closeModal(); go('prof'); return; }
+    const projectLaunch = t.closest('[data-project-launch]');
+    if (projectLaunch) {
+      const pr = (D.PROJECTS || []).find((x) => x.id === projectLaunch.dataset.projectLaunch);
+      if (pr) window.open(pr.url, '_blank', 'noopener');
+      return;
+    }
+    const projectTeacher = t.closest('[data-project-teacher]');
+    if (projectTeacher) {
+      const pr = (D.PROJECTS || []).find((x) => x.id === projectTeacher.dataset.projectTeacher);
+      if (pr) window.open(pr.teacherUrl, '_blank', 'noopener');
+      return;
+    }
+
+    const tplOpt = t.closest('[data-template]');
+    if (tplOpt) {
+      state.importOpts.template = tplOpt.dataset.template;
+      renderTemplates();
+      updateEstimate();
+      return;
+    }
+
+    if (t.closest('#prof-login-btn')) {
+      const input = $('#prof-code');
+      const msg = $('#prof-code-msg');
+      if (input && input.value.trim() === KleoLive.TEACHER_CODE) {
+        sessionStorage.setItem('kleo_teacher', '1');
+        if (msg) msg.hidden = true;
+        renderProf();
+        if (afterLogin) {
+          const next = afterLogin;
+          afterLogin = null;
+          if (next.screen === 'correction') go('correction' + (next.arg ? '/' + next.arg : ''));
+          else if (next.edit) openProjectEdit(next.edit);
+        }
+      } else {
+        if (msg) msg.hidden = false;
+        input?.select();
+      }
+      return;
+    }
+    if (t.closest('#prof-gate-btn')) {
+      const g = KleoLive.gateState();
+      const open = g.known ? g.open : true;
+      const next = !open;
+      if (!window.confirm(next ? 'Fermer l’accès au site pour les élèves ?' : 'Rouvrir l’accès au site ?')) return;
+      const btn = $('#prof-gate-btn');
+      const note = $('#prof-gate-note');
+      if (btn) btn.disabled = true;
+      if (note) note.textContent = 'Publication en cours…';
+      KleoLive.publishGate(next, (err) => {
+        if (btn) btn.disabled = false;
+        if (err) toast('Publication impossible. Vérifiez la connexion.');
+        else toast(next ? 'Accès fermé. Les élèves voient « Séance fermée ».' : 'Accès rouvert.');
+        updateProfGate(KleoLive.gateState());
+      });
+      return;
+    }
+    if (t.closest('#prof-publish')) {
+      const select = $('#prof-session');
+      const s = state.sessions.find((x) => x.id === (select ? select.value : ''));
+      if (!s) { toast('Aucune séance à publier.'); return; }
+      const code = s.liveCode || KleoLive.randomCode();
+      s.liveCode = code;
+      save(true);
+      const btn = $('#prof-publish');
+      const old = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Publication…'; }
+      KleoLive.publishSession(s, code, (err) => {
+        if (btn) { btn.disabled = false; btn.innerHTML = old; }
+        if (err) { toast('Publication impossible. Vérifiez la connexion.'); return; }
+        showPublishedQr(s);
+        toast('Séance publiée. Le QR est prêt.');
+      });
+      return;
+    }
+    if (t.closest('#prof-copy')) {
+      const link = t.closest('#prof-copy').dataset.link;
+      if (!link) return;
+      copyText(link).then(() => toast('Lien copié.')).catch(() => toast('Copie impossible.'));
+      return;
+    }
+    if (t.closest('#prof-download')) {
+      const canvas = $('#prof-qr canvas');
+      const img = $('#prof-qr img');
+      const url = img && img.src ? img.src : canvas ? canvas.toDataURL('image/png') : '';
+      if (!url) { toast('Publiez d’abord une séance.'); return; }
+      const code = ($('#prof-code-value')?.textContent || 'seance').trim();
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `qr-kleo-${code}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast('QR téléchargé.');
+      return;
+    }
+    if (t.closest('#prof-logout')) {
+      sessionStorage.removeItem('kleo_teacher');
+      renderProf();
+      toast('Déconnecté du panneau.');
+      return;
+    }
+    if (t.closest('#prof-project-open')) {
+      const project = (D.PROJECTS || [])[0];
+      if (project) window.open(project.url, '_blank', 'noopener');
+      return;
+    }
+
+    const example = t.closest('[data-open-viewer]');
+    if (example) {
+      const first = state.sessions[0];
+      if (first) { state.currentId = first.id; openViewer(0); }
+      else { toast('Créez une séance pour commencer.'); go('import'); }
+      return;
+    }
+
+    const openS = t.closest('[data-open-session]');
+    if (openS) {
+      state.currentId = openS.dataset.openSession;
+      state.pageIndex = 0;
+      state.tab = 'content';
+      closeModal();
+      go('editor');
+      return;
+    }
+
+    const play = t.closest('[data-play]');
+    if (play) { state.currentId = play.dataset.play; closeModal(); openViewer(0); return; }
+
+    const menu = t.closest('[data-menu]');
+    if (menu) { openModal('menu', menu.dataset.menu); return; }
+
+    const dup = t.closest('[data-dup]');
+    if (dup) {
+      const src = state.sessions.find((x) => x.id === dup.dataset.dup);
+      if (!src) return;
+      const copy = D.clone(src);
+      copy.id = D.uid('s');
+      copy.title = `${src.title} (copie)`;
+      copy.createdAt = D.now();
+      copy.updatedAt = D.now();
+      copy.pages = copy.pages.map((p) => ({ ...p, id: D.uid('p') }));
+      state.sessions.push(copy);
+      save(true);
+      closeModal();
+      renderLibrary();
+      toast('Séance dupliquée.');
+      return;
+    }
+
+    const del = t.closest('[data-del]');
+    if (del) {
+      const s = state.sessions.find((x) => x.id === del.dataset.del);
+      if (!s) return;
+      if (!window.confirm(`Supprimer « ${s.title} » ? Cette action est définitive.`)) return;
+      state.sessions = state.sessions.filter((x) => x.id !== s.id);
+      if (state.currentId === s.id) state.currentId = state.sessions[0]?.id || null;
+      save(true);
+      closeModal();
+      renderLibrary();
+      toast('Séance supprimée.');
+      return;
+    }
+
+    const exp = t.closest('[data-export-session]');
+    if (exp) {
+      const s = state.sessions.find((x) => x.id === exp.dataset.exportSession);
+      if (s) { download(`${slug(s.title)}.json`, JSON.stringify(s, null, 2)); toast('Fichier téléchargé.'); }
+      return;
+    }
+
+    if (t.closest('[data-export-json]')) {
+      const s = session();
+      if (s) { download(`${slug(s.title)}.json`, JSON.stringify(s, null, 2)); toast('Fichier téléchargé.'); }
+      return;
+    }
+
+    if (t.closest('[data-copy-link]')) {
+      const s = session();
+      if (!s) return;
+      copyText(shareURL(s)).then(() => toast('Lien copié.')).catch(() => toast('Copie impossible — sélectionnez le lien.'));
+      return;
+    }
+
+    if (t.closest('[data-open-share]')) {
+      const s = session();
+      if (s) window.open(shareURL(s), '_blank', 'noopener');
+      return;
+    }
+
+    if (t.closest('#import-json-btn')) { $('#import-json-input').click(); return; }
+
+    if (t.closest('#generate-btn')) {
+      state.importOpts.title = ($('#session-title')?.value || '').trim();
+      createFromImport(false);
+      return;
+    }
+    if (t.closest('#blank-session')) {
+      state.importOpts.title = ($('#session-title')?.value || '').trim();
+      createFromImport(true);
+      return;
+    }
+
+    if (t.closest('#dropzone')) { $('#file-input').click(); return; }
+    if (t.closest('#link-add')) {
+      const input = $('#link-input');
+      const v = input.value.trim();
+      if (!v) { toast('Collez d’abord un lien.'); input.focus(); return; }
+      state.importFiles.push({ name: v.replace(/^https?:\/\//, '').slice(0, 56), meta: 'Lien · joint', type: 'link', size: 0 });
+      input.value = '';
+      renderFiles();
+      return;
+    }
+    const rm = t.closest('[data-remove-file]');
+    if (rm) { state.importFiles.splice(Number(rm.dataset.removeFile), 1); renderFiles(); return; }
+
+    if (t.closest('[data-close-modal]')) { closeModal(); return; }
+    if (t.closest('.modal-root[data-backdrop]') && !t.closest('.modal')) { closeModal(); return; }
+
+    if (t.closest('[data-save-session]')) {
+      const s = session();
+      if (s) {
+        $$('[data-session-field]').forEach((el) => { s[el.dataset.sessionField] = el.dataset.sessionField === 'duration' ? Number(el.value) || 55 : el.value; });
+        save(true);
+        closeModal();
+        renderEditor(true);
+        toast('Réglages enregistrés.');
+      }
+      return;
+    }
+
+    if (t.closest('[data-modal]')) { openModal(t.closest('[data-modal]').dataset.modal); return; }
+
+    /* Éditeur */
+    const edPage = t.closest('[data-editor-page]');
+    if (edPage) { selectPage(Number(edPage.dataset.editorPage)); return; }
+
+    if (t.closest('#add-page-btn') || t.closest('#mobile-blocks')) { openModal('add-page'); return; }
+    const addPage = t.closest('[data-add-page]');
+    if (addPage) {
+      const s = session();
+      if (!s) return;
+      const p = D.createPage(addPage.dataset.addPage);
+      s.pages.splice(state.pageIndex + 1, 0, p);
+      state.pageIndex += 1;
+      state.tab = 'content';
+      save(true);
+      closeModal();
+      renderEditor(true);
+      toast('Page ajoutée.');
+      return;
+    }
+
+    if (t.closest('[data-tab]')) {
+      state.tab = t.closest('[data-tab]').dataset.tab;
+      renderInspector();
+      return;
+    }
+
+    if (t.closest('[data-page-up]') || t.closest('[data-page-down]')) {
+      const s = session();
+      const dir = t.closest('[data-page-up]') ? -1 : 1;
+      const j = state.pageIndex + dir;
+      if (j < 0 || j >= s.pages.length) return;
+      [s.pages[state.pageIndex], s.pages[j]] = [s.pages[j], s.pages[state.pageIndex]];
+      state.pageIndex = j;
+      save(true); renderEditor(true);
+      return;
+    }
+    if (t.closest('[data-page-dup]')) {
+      const s = session();
+      const copy = D.clone(s.pages[state.pageIndex]);
+      copy.id = D.uid('p');
+      copy.name = `${copy.name} (copie)`;
+      s.pages.splice(state.pageIndex + 1, 0, copy);
+      state.pageIndex += 1;
+      save(true); renderEditor(true);
+      toast('Page dupliquée.');
+      return;
+    }
+    if (t.closest('[data-page-del]')) {
+      const s = session();
+      if (s.pages.length <= 1) { toast('Une séance doit garder au moins une page.'); return; }
+      if (!window.confirm(`Supprimer la page « ${page().name} » ?`)) return;
+      s.pages.splice(state.pageIndex, 1);
+      state.pageIndex = Math.max(0, state.pageIndex - 1);
+      save(true); renderEditor(true);
+      toast('Page supprimée.');
+      return;
+    }
+
+    const listAdd = t.closest('[data-list-add]');
+    if (listAdd) {
+      const p = page();
+      const key = listAdd.dataset.listAdd;
+      const schema = D.SCHEMAS[p.kind];
+      const def = schema.lists.find((l) => l.key === key);
+      p.data[key] = p.data[key] || [];
+      const item = {};
+      (def.fields || []).forEach((f) => { item[f.k] = ''; });
+      if (key === 'places') { const pos = D.DEFAULT_PLACES[p.data[key].length % D.DEFAULT_PLACES.length]; item.x = pos[0]; item.y = pos[1]; item.name = 'Nouveau lieu'; }
+      p.data[key].push(item);
+      save(true); renderEditor(true);
+      return;
+    }
+    const listDel = t.closest('[data-list-del]');
+    if (listDel) {
+      const p = page();
+      p.data[listDel.dataset.listDel].splice(Number(listDel.dataset.idx), 1);
+      save(true); renderEditor(true);
+      return;
+    }
+    const listUp = t.closest('[data-list-up]');
+    const listDown = t.closest('[data-list-down]');
+    if (listUp || listDown) {
+      const el = listUp || listDown;
+      const p = page();
+      const arr = p.data[el.dataset.listUp || el.dataset.listDown];
+      const i = Number(el.dataset.idx);
+      const j = listUp ? i - 1 : i + 1;
+      if (j < 0 || j >= arr.length) return;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      save(true); renderEditor(true);
+      return;
+    }
+
+    /* Quiz builder */
+    if (t.closest('[data-q-add]') || t.closest('[data-q-add-tf]')) {
+      const p = page();
+      p.data.questions = p.data.questions || [];
+      const tf = !!t.closest('[data-q-add-tf]');
+      p.data.questions.push(tf
+        ? { q: 'Vrai ou faux ?', options: ['Vrai', 'Faux'], correct: 0, good: 'Bonne réponse.', bad: 'Ce n’est pas la bonne réponse.' }
+        : { q: 'Nouvelle question', options: ['La bonne réponse', 'Une autre réponse', 'Une troisième réponse'], correct: 0, good: 'Bonne réponse !', bad: 'Ce n’est pas la bonne réponse.' });
+      save(true); renderEditor(true);
+      return;
+    }
+    const qDel = t.closest('[data-q-del]');
+    if (qDel) {
+      const p = page();
+      const i = Number(qDel.dataset.qDel);
+      if (p.data.questions.length <= 1) { toast('Gardez au moins une question, ou supprimez la page.'); return; }
+      p.data.questions.splice(i, 1);
+      save(true); renderEditor(true);
+      return;
+    }
+    const qUp = t.closest('[data-q-up]');
+    const qDown = t.closest('[data-q-down]');
+    if (qUp || qDown) {
+      const el = qUp || qDown;
+      const i = Number(el.dataset.qUp ?? el.dataset.qDown);
+      const j = qUp ? i - 1 : i + 1;
+      const p = page();
+      if (j < 0 || j >= p.data.questions.length) return;
+      [p.data.questions[i], p.data.questions[j]] = [p.data.questions[j], p.data.questions[i]];
+      save(true); renderEditor(true);
+      return;
+    }
+    const qOptAdd = t.closest('[data-qopt-add]');
+    if (qOptAdd) {
+      const p = page();
+      const q = p.data.questions[Number(qOptAdd.dataset.qoptAdd)];
+      q.options = q.options || [];
+      q.options.push(`Réponse ${q.options.length + 1}`);
+      save(true); renderEditor(true);
+      return;
+    }
+    const qOptDel = t.closest('[data-qopt-del]');
+    if (qOptDel) {
+      const p = page();
+      const q = p.data.questions[Number(qOptDel.dataset.qoptDel)];
+      if (q.options.length <= 2) { toast('Une question doit garder au moins deux réponses.'); return; }
+      q.options.splice(Number(qOptDel.dataset.oi), 1);
+      if (q.correct >= q.options.length) q.correct = 0;
+      save(true); renderEditor(true);
+      return;
+    }
+
+    /* Mode séance */
+    if (t.closest('[data-viewer-close]')) { closeViewer(); return; }
+    const stepEl = t.closest('[data-step]');
+    if (stepEl) { step(Number(stepEl.dataset.step)); return; }
+    const dot = t.closest('[data-dot]');
+    if (dot) { setViewerPage(Number(dot.dataset.dot)); history.replaceState(null, '', '#/viewer/' + dot.dataset.dot); return; }
+    const goto = t.closest('[data-page-goto]');
+    if (goto) {
+      if (state.viewer) { setViewerPage(Number(goto.dataset.pageGoto)); history.replaceState(null, '', '#/viewer/' + goto.dataset.pageGoto); closeDrawer(); }
+      else { selectPage(Number(goto.dataset.pageGoto)); go('editor'); }
+      return;
+    }
+    const synthQuiz = t.closest('[data-synth-quiz]');
+    if (synthQuiz) {
+      const idx = Number(synthQuiz.dataset.synthQuiz);
+      if (idx >= 0) { const p = viewerSession().pages[idx]; state.quizStates[p.id] = { index: 0, answers: {}, done: false }; paintQuiz(p); setViewerPage(idx); history.replaceState(null, '', '#/viewer/' + idx); }
+      return;
+    }
+    const synth = t.closest('[data-synth]');
+    if (synth) {
+      const s = viewerSession();
+      const label = (s.pages[state.viewerPage].data.links || [])[Number(synth.dataset.synth)] || '';
+      if (/quiz/i.test(label)) { const idx = s.pages.findIndex((p) => p.kind === 'quiz'); if (idx >= 0) setViewerPage(idx); }
+      else if (/début|debut/i.test(label)) setViewerPage(0);
+      else if (/partager/i.test(label)) openModal('publish');
+      else toast('Fiche de révision : à ajouter dans une prochaine version.');
+      return;
+    }
+
+    const event = t.closest('[data-event]');
+    if (event) {
+      const frame = event.closest('.slide-frame');
+      const p = viewerSession().pages[Number(frame.dataset.frame)];
+      const idx = Number(event.dataset.event);
+      frame.querySelector('[data-tl-detail]').innerHTML = S.eventDetailHTML(p.data.events[idx]);
+      frame.querySelectorAll('.tl-event').forEach((b, k) => { b.classList.toggle('is-on', k === idx); b.setAttribute('aria-pressed', String(k === idx)); });
+      return;
+    }
+    const place = t.closest('[data-place]');
+    if (place) {
+      const frame = place.closest('.slide-frame');
+      const p = viewerSession().pages[Number(frame.dataset.frame)];
+      const idx = Number(place.dataset.place);
+      const card = frame.querySelector('[data-place-card]');
+      card.innerHTML = S.placeCardHTML(p.data.places[idx], idx);
+      card.dataset.num = pad(idx + 1);
+      frame.querySelectorAll('.map-pin').forEach((g, k) => g.classList.toggle('is-on', k === idx));
+      frame.querySelectorAll('.place-chip').forEach((b, k) => { b.classList.toggle('is-on', k === idx); b.setAttribute('aria-pressed', String(k === idx)); });
+      return;
+    }
+    const flip = t.closest('[data-flip]');
+    if (flip) { flip.classList.toggle('is-flipped'); flip.setAttribute('aria-pressed', String(flip.classList.contains('is-flipped'))); return; }
+
+    const qOpt = t.closest('[data-quiz-opt]');
+    if (qOpt) {
+      const area = qOpt.closest('[data-quiz-area]');
+      const p = viewerSession().pages.find((x) => x.id === area.dataset.pageId) || viewerSession().pages[state.viewerPage];
+      const qs = state.quizStates[p.id];
+      if (!qs || qs.done) return;
+      if (qs.answers[qs.index] !== undefined) return;
+      qs.answers[qs.index] = Number(qOpt.dataset.quizOpt);
+      paintQuiz(p);
+      return;
+    }
+    const qNext = t.closest('[data-quiz-next]');
+    if (qNext) {
+      const area = qNext.closest('[data-quiz-area]');
+      const p = viewerSession().pages.find((x) => x.id === area.dataset.pageId) || viewerSession().pages[state.viewerPage];
+      const qs = state.quizStates[p.id];
+      if (!qs || qs.answers[qs.index] === undefined) return;
+      if (qs.index < (p.data.questions || []).length - 1) qs.index += 1;
+      else qs.done = true;
+      paintQuiz(p);
+      return;
+    }
+    if (t.closest('[data-quiz-restart]')) {
+      const area = t.closest('[data-quiz-area]');
+      const p = viewerSession().pages.find((x) => x.id === area.dataset.pageId) || viewerSession().pages[state.viewerPage];
+      state.quizStates[p.id] = { index: 0, answers: {}, done: false };
+      paintQuiz(p);
+      return;
+    }
+
+    if (t.closest('[data-drawer="summary"]')) { openDrawer('summary'); return; }
+    if (t.closest('[data-close-drawer]')) { closeDrawer(); return; }
+    if (t.closest('#drawer-scrim')) { closeDrawer(); return; }
+    if (t.closest('#teacher-toggle')) {
+      const on = $('#screen-viewer').classList.toggle('teacher-mode');
+      $('#teacher-toggle').classList.toggle('is-on', on);
+      toast(on ? 'Mode prof : les zones interactives sont signalées.' : 'Mode prof désactivé.');
+      return;
+    }
+    if (t.closest('#fullscreen-btn')) {
+      const el = document.documentElement;
+      const fs = el.requestFullscreen || el.webkitRequestFullscreen;
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) fs?.call(el);
+      else exit?.call(document);
+      return;
+    }
+    if (t.closest('#timer-btn')) { toggleTimer(); return; }
+
+    if (t.closest('#present-btn') || t.closest('#canvas-present')) {
+      openViewer(state.pageIndex);
+      return;
+    }
+    if (t.closest('#edit-page-btn')) { openInspector(); return; }
+    if (t.closest('#inspector-close') || t.closest('#inspector-scrim')) { closeInspector(); return; }
+
+    if (t.closest('[data-toggle]')) { const c = t.closest('[data-toggle]'); c.classList.toggle('is-on'); return; }
+    const seg = t.closest('.segmented button');
+    if (seg) {
+      $$('button', seg.parentElement).forEach((b) => b.classList.remove('is-on'));
+      seg.classList.add('is-on');
+      const wrapp = seg.closest('[data-seg]');
+      if (wrapp) {
+        if (wrapp.dataset.seg === 'subject') state.importOpts.subject = seg.dataset.value;
+        if (wrapp.dataset.seg === 'duration') state.importOpts.duration = Number(seg.dataset.value);
+      }
+      return;
+    }
+
+    const filter = t.closest('[data-filter]');
+    if (filter) {
+      const label = filter.textContent.trim().toLowerCase();
+      state.libraryFilter = label.startsWith('hist') ? 'histoire' : label.startsWith('géo') || label.startsWith('geo') ? 'geo' : label.startsWith('emc') ? 'emc' : 'all';
+      $$('[data-filter]').forEach((c) => c.classList.toggle('is-on', c === filter));
+      applyLibraryFilter();
+      return;
+    }
+
+    const soon = t.closest('[data-soon]');
+    if (soon) { e.preventDefault(); toast(soon.dataset.soon + ' — à venir.'); return; }
+
+    const toastEl = t.closest('[data-toast]');
+    if (toastEl) { toast(toastEl.dataset.toast); }
+  });
+
+  /* Saisie dans l'éditeur */
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    const s = session();
+    const p = page();
+    if (s && p) {
+      if (el.matches('[data-field]')) {
+        setPath(p.data, el.dataset.field, el.dataset.split ? splitValue(el.value, el.dataset.split) : el.value);
+        refreshAfterEdit();
+      } else if (el.matches('[data-list]')) {
+        const arr = p.data[el.dataset.list];
+        if (arr && arr[Number(el.dataset.idx)]) {
+          const v = el.dataset.split ? splitValue(el.value, el.dataset.split) : el.value;
+          arr[Number(el.dataset.idx)][el.dataset.ki] = v;
+          refreshAfterEdit();
+        }
+      } else if (el.matches('[data-page-field]')) {
+        const k = el.dataset.pageField;
+        p[k] = k === 'minutes' ? Number(el.value) || 0 : el.value;
+        refreshAfterEdit();
+      } else if (el.matches('[data-q="q"]')) {
+        p.data.questions[Number(el.dataset.qi)].q = el.value;
+        refreshAfterEdit();
+      } else if (el.matches('[data-qopt]')) {
+        p.data.questions[Number(el.dataset.qi)].options[Number(el.dataset.qopt)] = el.value;
+        refreshAfterEdit();
+      } else if (el.matches('[data-qgood]')) {
+        p.data.questions[Number(el.dataset.qgood)].good = el.value;
+        refreshAfterEdit();
+      } else if (el.matches('[data-qbad]')) {
+        p.data.questions[Number(el.dataset.qbad)].bad = el.value;
+        refreshAfterEdit();
+      }
+    }
+    if (el.matches('#session-title')) { state.importOpts.title = el.value; }
+    if (el.matches('.search input')) applyLibraryFilter();
+  });
+
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    const s = session();
+    const p = page();
+    if (s && p) {
+      if (el.matches('[data-qcorrect]')) {
+        p.data.questions[Number(el.dataset.qcorrect)].correct = Number(el.value);
+        refreshAfterEdit();
+      }
+      if (el.matches('[data-session-field]')) {
+        s[el.dataset.sessionField] = el.dataset.sessionField === 'duration' ? Number(el.value) || 55 : el.value;
+        if (el.dataset.sessionField === 'subject') renderEditor(true);
+      }
+    }
+    if (el.id === 'file-input') { addImportFiles(el.files); el.value = ''; }
+    if (el.id === 'opt-quiz') updateEstimate();
+    if (el.id === 'prof-session') showPublishedQr(state.sessions.find((s) => s.id === el.value));
+    if (el.id === 'level') { state.importOpts.level = el.value; }
+    if (el.id === 'import-json-input') {
+      const f = el.files && el.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          const list = Array.isArray(data) ? data : [data];
+          list.forEach((x) => { if (x && Array.isArray(x.pages) && x.pages.length) { x.id = D.uid('s'); x.updatedAt = D.now(); state.sessions.push(x); } });
+          save(true); renderLibrary(); toast(`${list.length} séance(s) importée(s).`);
+        } catch (err) { toast('Fichier illisible : ce n’est pas un export Clio.'); }
+      };
+      reader.readAsText(f);
+      el.value = '';
+    }
+    if (el.matches('[data-deposit-input]')) {
+      const f = el.files && el.files[0];
+      if (!f) return;
+      const drop = el.closest('[data-drop]');
+      drop.classList.add('is-done');
+      drop.innerHTML = `<span class="big-ico" style="background:var(--ok)"><svg class="ico"><use href="#i-check"/></svg></span><strong>Travail déposé</strong><small>${esc(f.name)}</small>`;
+      toast('Devoir déposé (démo : rien n’est envoyé).');
+    }
+  });
+
+  /* Drag & drop import */
+  const dz = $('#dropzone');
+  ['dragenter', 'dragover'].forEach((ev) => dz?.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('is-over'); }));
+  ['dragleave', 'drop'].forEach((ev) => dz?.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('is-over'); }));
+  dz?.addEventListener('drop', (e) => addImportFiles(e.dataTransfer.files));
+  dz?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#file-input').click(); } });
+
+  /* Dépôt devoir */
+  document.addEventListener('dragover', (e) => { const d = e.target.closest('[data-drop]'); if (d) { e.preventDefault(); d.classList.add('is-over'); } });
+  document.addEventListener('drop', (e) => {
+    const d = e.target.closest('[data-drop]');
+    if (!d) return;
+    e.preventDefault(); d.classList.remove('is-over');
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) { d.classList.add('is-done'); d.innerHTML = `<span class="big-ico" style="background:var(--ok)"><svg class="ico"><use href="#i-check"/></svg></span><strong>${esc(f.name)}</strong><small>Travail déposé.</small>`; }
+  });
+
+  /* Timer */
+  function toggleTimer() {
+    const btn = $('#timer-btn');
+    if (state.timer) { clearInterval(state.timer); state.timer = null; btn.textContent = 'Reprendre'; return; }
+    btn.textContent = 'Pause';
+    state.timer = setInterval(() => {
+      state.seconds += 1;
+      const m = Math.floor(state.seconds / 60), s = state.seconds % 60;
+      $('#notes-time').textContent = `${pad(m)}:${pad(s)}`;
+    }, 1000);
+  }
+
+  /* Clavier */
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"]')) {
+      e.preventDefault();
+      e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (!$('#qr-screen')?.hidden) { closeQrScreen(); return; }
+      if ($('#modal-root').children.length) { closeModal(); return; }
+      if (!$('#drawer-scrim').hidden) { closeDrawer(); return; }
+      if ($('#editor-inspector')?.classList.contains('is-open')) { closeInspector(); return; }
+      if (state.viewer) closeViewer();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('.search input')?.focus(); return; }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(true); toast('Séance enregistrée.'); return; }
+    if (e.target.id === 'prof-code' && e.key === 'Enter') { e.preventDefault(); $('#prof-login-btn')?.click(); return; }
+    if (!state.viewer) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+    if (e.key === 'Home') setViewerPage(0);
+    if (e.key === 'End') setViewerPage(viewerSession().pages.length - 1);
+  });
+
+  /* Swipe */
+  const deckWrap = $('#deck-wrap');
+  let tx = 0, ty = 0, touching = false;
+  deckWrap?.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    tx = e.touches[0].clientX; ty = e.touches[0].clientY; touching = true;
+  }, { passive: true });
+  deckWrap?.addEventListener('touchend', (e) => {
+    if (!touching) return;
+    touching = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - tx, dy = t.clientY - ty;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  window.addEventListener('hashchange', route);
+
+  /* ------------------------------------------------------------
+     Démarrage
+     ------------------------------------------------------------ */
+  function scheduleTextsPublish() {
+    clearTimeout(textsTimer);
+    textsTimer = setTimeout(() => {
+      if (!window.KleoLive) return;
+      KleoLive.publishTexts(textOverrides, (err) => {
+        if (err) toast('Enregistrement des textes impossible.');
+      });
+    }, 800);
+  }
+
+  document.addEventListener('focusout', (event) => {
+    const el = event.target.closest('[data-text]');
+    if (!el) return;
+    const key = el.dataset.text;
+    const split = key.lastIndexOf(':');
+    const id = key.slice(0, split);
+    const field = key.slice(split + 1);
+    const project = (D.PROJECTS || []).find((item) => item.id === id);
+    const value = el.textContent.replace(/\s+/g, ' ').trim();
+    if (!project || !field) return;
+    if (value && value !== (project[field] || '')) textOverrides[key] = value;
+    else delete textOverrides[key];
+    scheduleTextsPublish();
+  });
+
+  if (window.KleoLive) {
+    KleoLive.onGate((g) => {
+      updateProfGate(g);
+      renderProfProjects();
+      const json = JSON.stringify(g.texts || {});
+      if (json !== lastTextsJson) {
+        lastTextsJson = json;
+        if (!editTexts && !editTextsFor) textOverrides = g.texts || {};
+      }
+      if (LIBRARY_ONLY && !editTexts && !editTextsFor) renderProjects();
+    });
+  }
+
+  loadSettings();
+  applySettings();
+  bindSettings();
+  renderLibrary();
+  renderFiles();
+  route();
+  window.addEventListener('beforeunload', () => { state.genTimers.forEach(clearTimeout); });
+})();
