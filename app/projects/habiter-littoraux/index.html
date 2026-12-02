@@ -44,7 +44,7 @@
           <p class="hero-question">Pourquoi les littoraux sont-ils aussi attractifs ?</p>
           <p class="hero-text">Quatre fenêtres sur le monde pour comprendre comment les femmes et les hommes habitent, aménagent et protègent les littoraux.</p>
           <div class="hero-actions">
-            <a class="btn btn-sun" href="#part-port">Commencer le carnet <span aria-hidden="true">→</span></a>
+            <button type="button" class="btn btn-sun" data-start>Commencer le carnet <span aria-hidden="true">→</span></button>
             <button type="button" class="btn btn-ghost-light" data-open-carnet>Reprendre mes réponses</button>
           </div>
           <div class="hero-meta" aria-label="Repères">
@@ -115,20 +115,30 @@
           <h2 id="doc-title">Document</h2>
         </div>
         <div class="doc-head-actions">
-          <div class="zoom-group" role="group" aria-label="Zoom">
+          <button type="button" class="page-toggle" id="doc-page-toggle" data-toggle-page hidden>Voir la page entière</button>
+          <div class="zoom-group" id="image-controls" role="group" aria-label="Zoom du document">
             <button type="button" data-zoom-out aria-label="Réduire">−</button>
             <span id="doc-zoom-label">100 %</span>
             <button type="button" data-zoom-in aria-label="Agrandir">+</button>
             <button type="button" class="zoom-reset" data-zoom-reset aria-label="Taille réelle">1:1</button>
           </div>
+          <div class="read-group" id="read-controls" role="group" aria-label="Taille du texte" hidden>
+            <button type="button" data-read-out aria-label="Réduire le texte">A−</button>
+            <span id="doc-read-label">100 %</span>
+            <button type="button" data-read-in aria-label="Agrandir le texte">A+</button>
+          </div>
           <button type="button" class="doc-close" id="doc-close" data-close-doc aria-label="Fermer">×</button>
         </div>
       </header>
       <div class="doc-main">
-        <div class="doc-stage" id="doc-stage"><img id="doc-image" alt=""></div>
+        <div class="doc-stage" id="doc-stage">
+          <img id="doc-image" alt="">
+          <div class="doc-reader" id="doc-reader" hidden></div>
+        </div>
         <aside class="doc-info">
           <p class="doc-caption" id="doc-caption"></p>
           <p class="doc-source" id="doc-source"></p>
+          <p class="doc-zoom-hint" id="doc-zoom-hint">Touchez l’image ou utilisez + pour zoomer.</p>
           <div class="doc-thumbs" id="doc-thumbs" aria-label="Autres documents"></div>
           <div class="doc-actions">
             <a id="doc-open" target="_blank" rel="noopener">Ouvrir en grand</a>
@@ -138,7 +148,7 @@
       </div>
       <footer class="doc-foot">
         <button type="button" data-doc-prev><span aria-hidden="true">←</span> Précédent</button>
-        <span class="doc-foot-hint">Molette ou boutons pour zoomer · flèches pour naviguer</span>
+        <span class="doc-foot-hint" id="doc-foot-hint">Molette ou boutons pour zoomer · flèches pour naviguer</span>
         <button type="button" data-doc-next>Suivant <span aria-hidden="true">→</span></button>
       </footer>
     </div>

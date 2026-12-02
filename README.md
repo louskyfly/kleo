@@ -81,7 +81,7 @@ L'activité reste hébergée séparément : [yhglasalle.github.io/enquete-cites-
 
 ## Habiter les littoraux (6e, géographie)
 
-Un carnet interactif qui reprend le cours de 6eC 2026-2027 **sans changer les questions** : le port de Busan, l’île Maurice, puis les littoraux du monde. Les documents du manuel sont intégrés dans une visionneuse zoomable, les réponses s’enregistrent sur l’appareil, le schéma de l’article est proposé sous forme de carte à compléter, et le carnet peut être imprimé ou exporté en JSON.
+Un carnet interactif qui reprend le cours de 6eC 2026-2027 **sans changer les questions** : le port de Busan, l’île Maurice, puis les littoraux du monde. Les documents sont placés **avant** les questions. Les textes du manuel sont retapés pour être lisibles, les chiffres clés et le vocabulaire sont remis en page, et les cartes/photographies s’ouvrent dans une visionneuse avec zoom et mode **page entière**. Les réponses s’enregistrent sur l’appareil, le schéma de l’article est proposé sous forme de carte à compléter, et le carnet peut être imprimé ou exporté en JSON.
 
 - **Dans Clio** : carte « Habiter les littoraux », matière Géographie, niveau 6e.
 - **Expérience** : `projects/habiter-littoraux/`.
