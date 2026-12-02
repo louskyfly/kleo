@@ -161,7 +161,7 @@
         return `<div class="schema-branch">
           <span class="branch-label">${esc(branch.label)}</span>
           <span class="branch-docs">${esc(branch.docs)}</span>
-          <textarea data-answer="${esc(key)}" rows="3" placeholder="Tes idées…" aria-label="${esc(branch.label)}">${esc(value(key))}</textarea>
+          <textarea data-answer="${esc(key)}" rows="3" placeholder="Tes idées…" aria-label="${esc(branch.label)}" autocomplete="off">${esc(value(key))}</textarea>
         </div>`;
       }).join('');
       return `
@@ -175,7 +175,7 @@
             <span class="article-label">Ton reportage</span>
             <span class="word-count" id="article-count">0 mot</span>
           </div>
-          <textarea class="article-editor" data-answer="${esc(q.id)}" rows="12" placeholder="Écris ton article pour la revue de géographie…" aria-label="${esc(q.text)}">${esc(value(q.id))}</textarea>
+          <textarea class="article-editor" data-answer="${esc(q.id)}" rows="12" placeholder="Écris ton article pour la revue de géographie…" aria-label="${esc(q.text)}" autocomplete="off">${esc(value(q.id))}</textarea>
           <div class="article-tools">
             <button type="button" class="btn btn-small btn-ghost" data-image-pick>Ajouter une illustration</button>
             <span class="meta">L’image reste sur cet appareil.</span>
@@ -188,7 +188,7 @@
         </div>`;
     }
 
-    return `<textarea class="answer" data-answer="${esc(q.id)}" rows="${q.rows || 4}" placeholder="${esc(q.placeholder || 'Écris ta réponse…')}" aria-label="${esc(q.text)}">${esc(value(q.id))}</textarea>`;
+    return `<textarea class="answer" data-answer="${esc(q.id)}" rows="${q.rows || 4}" placeholder="${esc(q.placeholder || 'Écris ta réponse…')}" aria-label="${esc(q.text)}" autocomplete="off">${esc(value(q.id))}</textarea>`;
   }
 
   function questionHTML(q, part) {
@@ -313,7 +313,7 @@
             <p>Reproduis la carte, donne-lui un titre et complète la légende. Tu peux imprimer la carte vierge ou la télécharger.</p>
             <div class="map-task-fields">
               <label class="field"><span>Titre</span><input type="text" data-answer="carte-titre" value="${esc(value('carte-titre'))}" placeholder="Titre de la carte…" aria-label="Titre de la carte" autocomplete="off"></label>
-              <label class="field"><span>Légende</span><textarea data-answer="carte-legende" rows="4" placeholder="Écris ici les figurés et leur signification…" aria-label="Légende de la carte">${esc(value('carte-legende'))}</textarea></label>
+              <label class="field"><span>Légende</span><textarea data-answer="carte-legende" rows="4" placeholder="Écris ici les figurés et leur signification…" aria-label="Légende de la carte" autocomplete="off">${esc(value('carte-legende'))}</textarea></label>
             </div>
             <div class="map-task-actions">
               <a class="btn btn-small btn-ghost" href="${esc(p.blankMap)}" download="carte-littoraux-vierge.jpg">Télécharger la carte vierge</a>
@@ -978,9 +978,11 @@
   }
 
   function init() {
+    let resetRequested = false;
     try {
       const params = new URLSearchParams(location.search);
       if (params.has('reset')) {
+        resetRequested = true;
         localStorage.removeItem(KEY);
         params.delete('reset');
         const clean = location.pathname + (params.toString() ? `?${params}` : '') + location.hash;
@@ -997,6 +999,15 @@
     bindAnswers();
     bindUI();
     restoreAnswers();
+    if (resetRequested) {
+      state.answers = {};
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      setTimeout(() => {
+        $$('[data-answer]').forEach((el) => { el.value = ''; });
+        updateProgress();
+        paintSaved();
+      }, 250);
+    }
     paintSaved();
     setupReveal();
     setupSpy();
