@@ -21,6 +21,8 @@
     viewerItems: [],
     viewerIndex: 0,
     zoom: 1,
+    fontScale: 1,
+    fullPage: false,
     spot: null
   };
 
@@ -190,14 +192,13 @@
   }
 
   function questionHTML(q, part) {
-    const group = q.docGroupAfter ? (part.docGroups || []).find((g) => g.id === q.docGroupAfter) : null;
-    return `<article class="q-card reveal" id="q-${esc(q.id)}">
+    return `<article class="q-card" id="q-${esc(q.id)}">
       <div class="q-head">
         <span class="q-num">${esc(q.num)}</span>
         <div class="q-copy"><h3>${esc(q.text)}</h3>${docChips(part, q)}</div>
       </div>
       <div class="q-answer">${answerHTML(q)}</div>
-    </article>${group ? docStripHTML(part, group) : ''}`;
+    </article>`;
   }
 
   function docStripHTML(part, group) {
@@ -211,10 +212,35 @@
     </section>`;
   }
 
+  function truncate(value, length) {
+    const text = String(value || '').replace(/\s+/g, ' ').trim();
+    return text.length > length ? `${text.slice(0, length).trim()}…` : text;
+  }
+
   function docCardHTML(doc) {
-    return `<button type="button" class="doc-card ${doc.fit === 'contain' ? 'is-contain' : ''}" data-open-doc="${esc(doc.id)}">
-      <span class="doc-thumb"><img src="${esc(doc.image)}" alt="${esc(doc.title)}" loading="lazy"></span>
-      <span class="doc-body"><span class="doc-kicker">${/^\d+$/.test(String(doc.num)) ? 'Document ' : ''}${esc(doc.num)}</span><strong>${esc(doc.title)}</strong></span>
+    const kind = doc.kind || 'image';
+    const kicker = /^\d+$/.test(String(doc.num)) ? `Document ${doc.num}` : doc.num;
+    if (kind === 'image') {
+      return `<button type="button" class="doc-card doc-card-image ${doc.fit === 'contain' ? 'is-contain' : ''}" data-open-doc="${esc(doc.id)}">
+        <span class="doc-thumb"><img src="${esc(doc.image)}" alt="${esc(doc.title)}" loading="lazy"></span>
+        <span class="doc-body"><span class="doc-kicker">${esc(kicker)}</span><strong>${esc(doc.title)}</strong><span class="doc-hint">Ouvrir et zoomer</span></span>
+      </button>`;
+    }
+    let preview = '';
+    if (kind === 'key') {
+      preview = `<span class="mini-figures">${(doc.figures || []).slice(0, 4).map((f) => `<span><strong>${esc(f.value)}</strong><small>${esc(f.label)}</small></span>`).join('')}</span>`;
+    } else if (kind === 'vocab') {
+      preview = `<span class="mini-terms">${(doc.terms || []).map((t) => `<span><strong>${esc(t.term)}</strong><small>${esc(truncate(t.def, 64))}</small></span>`).join('')}</span>`;
+    } else if (kind === 'measures') {
+      preview = `<span class="mini-measures">${(doc.measures || []).map((m) => `<span><b>${esc(m.num)}</b>${esc(m.title)}</span>`).join('')}</span>`;
+    } else if (kind === 'quote') {
+      preview = `<span class="mini-quote"><span class="quote-mark">“</span><span>${esc(truncate(doc.text, 190))}</span></span>`;
+    } else {
+      preview = `<span class="mini-text">${esc(truncate(doc.text, 190))}</span>`;
+    }
+    return `<button type="button" class="doc-card doc-card-${esc(kind)}" data-open-doc="${esc(doc.id)}">
+      <span class="doc-preview">${preview}</span>
+      <span class="doc-body"><span class="doc-kicker">${esc(kicker)}</span><strong>${esc(doc.title)}</strong><span class="doc-hint">Lire le document</span></span>
     </button>`;
   }
 
@@ -229,6 +255,18 @@
           <span class="part-progress" data-part-progress="${esc(part.id)}">0 / ${countPartFields(part)}</span>
         </header>
         <p class="part-intro reveal">${esc(part.intro)}</p>
+        <div class="doc-library">
+          <header class="doc-library-head">
+            <p class="eyebrow">Documents</p>
+            <h3>Lis les documents avant de répondre.</h3>
+            <p>Les textes sont retapés pour être lisibles. Les cartes et les photographies s’ouvrent en grand et se zooment.</p>
+          </header>
+          ${(part.docGroups || []).map((group) => docStripHTML(part, group)).join('')}
+        </div>
+        <div class="questions-head">
+          <p class="eyebrow">À toi de jouer</p>
+          <h3>Les questions du cours</h3>
+        </div>
         <div class="question-stack">
           ${part.questions.map((q) => questionHTML(q, part)).join('')}
         </div>
@@ -250,7 +288,7 @@
         </header>
         <div class="world-grid">
           <figure class="world-figure reveal">
-            <button type="button" class="image-button" data-open-image="${esc(p.map)}" data-image-title="Les littoraux dans le monde" data-image-caption="Carte de mise en perspective : littoraux habités, aménagés et menacés.">
+            <button type="button" class="image-button" data-open-image="${esc(p.map)}" data-full-page="img/page-12.jpg" data-image-title="Les littoraux dans le monde" data-image-caption="Carte de mise en perspective : littoraux habités, aménagés et menacés.">
               <img src="${esc(p.map)}" alt="Carte des littoraux dans le monde" loading="lazy">
               <span class="image-zoom">Agrandir la carte</span>
             </button>
@@ -279,11 +317,11 @@
             </div>
             <div class="map-task-actions">
               <a class="btn btn-small btn-ghost" href="${esc(p.blankMap)}" download="carte-littoraux-vierge.jpg">Télécharger la carte vierge</a>
-              <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.blankMap)}" data-image-title="Carte à reproduire" data-image-caption="Carte vierge à imprimer et à compléter.">Voir la carte</button>
-              <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.correctedMap)}" data-image-title="Carte complétée — modèle" data-image-caption="Un exemple de carte complétée pour vérifier ton travail.">Voir un modèle</button>
+              <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.blankMap)}" data-full-page="img/page-14.jpg" data-image-title="Carte à reproduire" data-image-caption="Carte vierge à imprimer et à compléter.">Voir la carte</button>
+              <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.correctedMap)}" data-full-page="img/page-15.jpg" data-image-title="Carte complétée — modèle" data-image-caption="Un exemple de carte complétée pour vérifier ton travail.">Voir un modèle</button>
             </div>
           </div>
-          <button type="button" class="map-task-image" data-open-image="${esc(p.blankMap)}" data-image-title="Carte à reproduire" data-image-caption="Carte vierge à imprimer et à compléter." aria-label="Voir la carte vierge">
+          <button type="button" class="map-task-image" data-open-image="${esc(p.blankMap)}" data-full-page="img/page-14.jpg" data-image-title="Carte à reproduire" data-image-caption="Carte vierge à imprimer et à compléter." aria-label="Voir la carte vierge">
             <img src="${esc(p.blankMap)}" alt="Carte vierge des littoraux dans le monde" loading="lazy">
           </button>
         </section>
@@ -291,7 +329,7 @@
         <section class="mindmap-section reveal">
           <header class="mindmap-head">
             <div><p class="eyebrow">L’essentiel</p><h3>Les littoraux dans le monde</h3></div>
-            <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.mindMap)}" data-image-title="Carte mentale — Les littoraux dans le monde" data-image-caption="La carte mentale du manuel.">Voir la carte mentale du manuel</button>
+            <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.mindMap)}" data-full-page="img/page-16.jpg" data-image-title="Carte mentale — Les littoraux dans le monde" data-image-caption="La carte mentale du manuel.">Voir la carte mentale du manuel</button>
           </header>
           <div class="mindmap">
             <div class="mindmap-center">${esc(D.mindMap.center)}</div>
@@ -389,9 +427,9 @@
   }
 
   function grow(el) {
-    if (!el || el.tagName !== 'TEXTAREA' || el.classList.contains('article-editor')) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.max(el.scrollHeight, 96)}px`;
+    // Les zones de texte gardent une hauteur stable : plus fiable sur iPad
+    // et pendant la saisie au clavier tactile.
+    if (!el || el.tagName !== 'TEXTAREA') return;
   }
 
   function updateArticleImage() {
@@ -476,10 +514,8 @@
 
   function docsToViewer(docs) {
     return docs.map((doc) => ({
-      title: /^\d+$/.test(String(doc.num)) ? `Document ${doc.num} · ${doc.title}` : doc.title,
-      image: doc.image,
-      caption: doc.caption,
-      source: doc.source
+      ...doc,
+      title: /^\d+$/.test(String(doc.num)) ? `Document ${doc.num} · ${doc.title}` : doc.title
     }));
   }
 
@@ -503,14 +539,15 @@
   function openSites(index) {
     openViewer(D.sites.map((s) => ({
       title: s.label,
+      kind: 'image',
       image: s.image,
       caption: s.note,
       source: s.place
     })), index);
   }
 
-  function openImage(src, title, caption) {
-    openViewer([{ title, image: src, caption, source: 'Document du manuel' }], 0);
+  function openImage(src, title, caption, fullPage) {
+    openViewer([{ title, kind: 'image', image: src, fullPage: fullPage || null, caption, source: 'Document du manuel' }], 0);
   }
 
   function openViewer(items, index) {
@@ -518,6 +555,8 @@
     state.viewerItems = items;
     state.viewerIndex = Math.max(0, Math.min(index || 0, items.length - 1));
     state.zoom = 1;
+    state.fontScale = 1;
+    state.fullPage = false;
     renderViewer();
     const modal = $('#doc-modal');
     if (!modal) return;
@@ -527,10 +566,36 @@
     setTimeout(() => $('#doc-close')?.focus(), 30);
   }
 
+  function readerHTML(item) {
+    const kind = item.kind || 'text';
+    if (kind === 'key') {
+      return `<div class="reader-head"><span class="reader-kicker">Repères</span><h3>${esc(item.title)}</h3></div>
+        <div class="reader-figures">${(item.figures || []).map((f) => `<div class="reader-figure"><strong>${esc(f.value)}</strong><span>${esc(f.label)}</span>${f.note ? `<small>${esc(f.note)}</small>` : ''}</div>`).join('')}</div>`;
+    }
+    if (kind === 'vocab') {
+      return `<div class="reader-head"><span class="reader-kicker">Vocabulaire</span><h3>${esc(item.title)}</h3></div>
+        <dl class="reader-terms">${(item.terms || []).map((t) => `<div><dt>${esc(t.term)}</dt><dd>${esc(t.def)}</dd></div>`).join('')}</dl>`;
+    }
+    if (kind === 'measures') {
+      return `<div class="reader-head"><span class="reader-kicker">Trois mesures</span><h3>${esc(item.title)}</h3></div>
+        <div class="reader-measures">${(item.measures || []).map((m) => `<article><span class="measure-num">${esc(m.num)}</span><div><h4>${esc(m.title)}</h4><p>${esc(m.text)}</p></div></article>`).join('')}</div>`;
+    }
+    if (kind === 'quote') {
+      return `<div class="reader-head"><span class="reader-kicker">Témoignage</span><h3>${esc(item.title)}</h3></div>
+        <blockquote class="reader-quote">${nl2br(item.text)}</blockquote>`;
+    }
+    const paragraphs = String(item.text || '').split(/\n{2,}/).filter((p) => p.trim());
+    return `<div class="reader-head"><span class="reader-kicker">Document</span><h3>${esc(item.title)}</h3></div>
+      <div class="reader-text">${paragraphs.map((p) => `<p>${nl2br(p)}</p>`).join('')}</div>`;
+  }
+
   function renderViewer() {
     const item = state.viewerItems[state.viewerIndex];
     if (!item) return;
+    const isImage = item.kind === 'image' || (!!item.image && !item.kind);
     const img = $('#doc-image');
+    const reader = $('#doc-reader');
+    const stage = $('#doc-stage');
     const title = $('#doc-title');
     const caption = $('#doc-caption');
     const source = $('#doc-source');
@@ -538,22 +603,58 @@
     const thumbs = $('#doc-thumbs');
     const download = $('#doc-download');
     const open = $('#doc-open');
-    if (img) {
-      img.src = item.image;
-      img.alt = item.title || 'Document';
-      img.style.width = `${state.zoom * 100}%`;
-    }
+    const imageControls = $('#image-controls');
+    const readControls = $('#read-controls');
+    const pageToggle = $('#doc-page-toggle');
+    const actions = $('.doc-actions');
+    const footHint = $('#doc-foot-hint');
+    const zoomHint = $('#doc-zoom-hint');
+    if (zoomHint) zoomHint.hidden = !isImage;
+    if (footHint) footHint.textContent = isImage
+      ? 'Molette ou boutons pour zoomer · flèches pour naviguer'
+      : 'A− / A+ pour la taille du texte · flèches pour naviguer';
+
     if (title) title.textContent = item.title || 'Document';
-    if (caption) caption.textContent = item.caption || '';
+    if (caption) caption.textContent = item.caption || (isImage ? '' : 'Document retapé pour une lecture confortable.');
     if (source) source.textContent = item.source || '';
     if (counter) counter.textContent = `${state.viewerIndex + 1} / ${state.viewerItems.length}`;
-    if (download) {
-      download.href = item.image;
-      download.download = (item.title || 'document').replace(/[^\w\-]+/g, '-').toLowerCase() + '.jpg';
-    }
-    if (open) open.href = item.image;
     if (thumbs) {
-      thumbs.innerHTML = state.viewerItems.map((it, i) => `<button type="button" class="doc-thumb-btn${i === state.viewerIndex ? ' is-on' : ''}" data-viewer-index="${i}" aria-label="${esc(it.title)}"><img src="${esc(it.image)}" alt="" loading="lazy"></button>`).join('');
+      thumbs.innerHTML = state.viewerItems.map((it, i) => `<button type="button" class="doc-thumb-btn${i === state.viewerIndex ? ' is-on' : ''}" data-viewer-index="${i}" aria-label="${esc(it.title)}">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy">` : `<span class="thumb-text">${esc(it.num || 'Doc')}</span>`}</button>`).join('');
+    }
+    if (imageControls) imageControls.hidden = !isImage;
+    if (readControls) readControls.hidden = isImage;
+    if (pageToggle) {
+      pageToggle.hidden = !isImage || !item.fullPage;
+      pageToggle.textContent = state.fullPage ? 'Voir le document' : 'Voir la page entière';
+      pageToggle.classList.toggle('is-on', state.fullPage);
+    }
+    if (actions) actions.hidden = !isImage;
+
+    if (isImage) {
+      const src = state.fullPage && item.fullPage ? item.fullPage : item.image;
+      if (img) {
+        img.hidden = false;
+        img.src = src;
+        img.alt = item.title || 'Document';
+        img.style.width = `${state.zoom * 100}%`;
+      }
+      if (reader) { reader.hidden = true; reader.innerHTML = ''; }
+      stage?.classList.remove('is-reader');
+      if (download) {
+        download.href = src;
+        download.download = (item.title || 'document').replace(/[^\w\-]+/g, '-').toLowerCase() + '.jpg';
+      }
+      if (open) open.href = src;
+    } else {
+      if (img) { img.hidden = true; img.removeAttribute('src'); }
+      if (reader) {
+        reader.hidden = false;
+        reader.innerHTML = readerHTML(item);
+        reader.style.fontSize = `${18 * state.fontScale}px`;
+      }
+      stage?.classList.add('is-reader');
+      const label = $('#doc-read-label');
+      if (label) label.textContent = `${Math.round(state.fontScale * 100)} %`;
     }
     const prev = $('#doc-prev');
     const next = $('#doc-next');
@@ -573,6 +674,8 @@
     if (state.viewerItems.length < 2) return;
     state.viewerIndex = (state.viewerIndex + delta + state.viewerItems.length) % state.viewerItems.length;
     state.zoom = 1;
+    state.fontScale = 1;
+    state.fullPage = false;
     renderViewer();
   }
 
@@ -582,6 +685,22 @@
     if (img) img.style.width = `${state.zoom * 100}%`;
     const label = $('#doc-zoom-label');
     if (label) label.textContent = `${Math.round(state.zoom * 100)} %`;
+  }
+
+  function setFontScale(next) {
+    state.fontScale = Math.max(0.85, Math.min(1.6, next));
+    const reader = $('#doc-reader');
+    if (reader) reader.style.fontSize = `${18 * state.fontScale}px`;
+    const label = $('#doc-read-label');
+    if (label) label.textContent = `${Math.round(state.fontScale * 100)} %`;
+  }
+
+  function toggleFullPage() {
+    const item = state.viewerItems[state.viewerIndex];
+    if (!item || !item.fullPage) return;
+    state.fullPage = !state.fullPage;
+    state.zoom = 1;
+    renderViewer();
   }
 
   /* ------------------------------------------------------------
@@ -733,13 +852,30 @@
     document.addEventListener('click', (event) => {
       const t = event.target;
 
+      if (t.closest('[data-start]')) {
+        const target = document.getElementById('part-port');
+        if (target) {
+          const top = target.getBoundingClientRect().top + window.scrollY - 16;
+          const previous = document.documentElement.style.scrollBehavior;
+          document.documentElement.style.scrollBehavior = 'auto';
+          window.scrollTo(0, top);
+          requestAnimationFrame(() => { document.documentElement.style.scrollBehavior = previous; });
+        }
+        return;
+      }
       if (t.closest('[data-close-doc]')) { closeViewer(); return; }
       if (t.closest('[data-doc-prev]')) { stepViewer(-1); return; }
       if (t.closest('[data-doc-next]')) { stepViewer(1); return; }
+      if (t.closest('[data-toggle-page]')) { toggleFullPage(); return; }
+      if (t.closest('[data-read-in]')) { setFontScale(state.fontScale + 0.1); return; }
+      if (t.closest('[data-read-out]')) { setFontScale(state.fontScale - 0.1); return; }
+      if (t.closest('#doc-image')) { setZoom(state.zoom > 1 ? 1 : 2); return; }
       const thumb = t.closest('[data-viewer-index]');
       if (thumb) {
         state.viewerIndex = Number(thumb.dataset.viewerIndex) || 0;
         state.zoom = 1;
+        state.fontScale = 1;
+        state.fullPage = false;
         renderViewer();
         return;
       }
@@ -758,7 +894,12 @@
 
       const imageBtn = t.closest('[data-open-image]');
       if (imageBtn) {
-        openImage(imageBtn.dataset.openImage, imageBtn.dataset.imageTitle || 'Document', imageBtn.dataset.imageCaption || '');
+        openImage(
+          imageBtn.dataset.openImage,
+          imageBtn.dataset.imageTitle || 'Document',
+          imageBtn.dataset.imageCaption || '',
+          imageBtn.dataset.fullPage || null
+        );
         return;
       }
 
@@ -795,6 +936,15 @@
       if (event.key === '+' || event.key === '=') { event.preventDefault(); setZoom(state.zoom + 0.25); }
       if (event.key === '-') { event.preventDefault(); setZoom(state.zoom - 0.25); }
     });
+
+    const stage = $('#doc-stage');
+    if (stage) {
+      stage.addEventListener('wheel', (event) => {
+        if (!event.ctrlKey) return;
+        event.preventDefault();
+        setZoom(state.zoom + (event.deltaY < 0 ? 0.2 : -0.2));
+      }, { passive: false });
+    }
   }
 
   function setupReveal() {
