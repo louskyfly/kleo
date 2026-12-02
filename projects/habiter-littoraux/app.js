@@ -978,6 +978,15 @@
   }
 
   function init() {
+    try {
+      const params = new URLSearchParams(location.search);
+      if (params.has('reset')) {
+        localStorage.removeItem(KEY);
+        params.delete('reset');
+        const clean = location.pathname + (params.toString() ? `?${params}` : '') + location.hash;
+        history.replaceState(null, '', clean);
+      }
+    } catch (e) {}
     loadStore();
     renderHero();
     renderSites();
