@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102B2D">
+  <title>Espace élèves — Clio</title>
+  <meta name="description" content="Retrouve les expériences d’histoire-géographie mises à disposition par ton professeur, classées par niveau.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="eleves.css">
+</head>
+<body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/" aria-label="Clio, espace élèves">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M4 25c4-1 5-4 5-8V8l7 4 7-4v9c0 4 1 7 5 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 21c2-4 6-6 11-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="23.5" cy="9.5" r="2.5" fill="currentColor"/></svg>
+        </span>
+        <span class="brand-copy"><strong>Clio</strong><small>Espace élèves</small></span>
+      </a>
+      <nav class="level-nav" aria-label="Choisir un niveau">
+        <a href="#/6e" data-level-link="6e">6e</a>
+        <a href="#/5e" data-level-link="5e">5e</a>
+        <a href="#/3e" data-level-link="3e">3e</a>
+      </nav>
+      <span class="sync-state" id="sync-state"><span class="dot"></span>Connexion…</span>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <section class="home-hero" id="home-hero">
+      <div class="home-hero-inner">
+        <div class="home-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span>Histoire · Géographie · EMC</p>
+          <h1>Ton espace<br><em>d’expériences.</em></h1>
+          <p class="home-lede">Retrouve ici les activités choisies par ton professeur. Un lien par niveau, aucun compte à créer.</p>
+          <div class="home-note"><span class="note-icon" aria-hidden="true">→</span><span>Choisis ta classe pour voir les expériences disponibles.</span></div>
+        </div>
+        <div class="level-cards" id="home-levels"></div>
+      </div>
+      <div class="home-art" aria-hidden="true">
+        <span class="home-ring ring-1"></span><span class="home-ring ring-2"></span><span class="home-ring ring-3"></span>
+        <span class="home-grid"></span>
+      </div>
+    </section>
+
+    <section class="level-view" id="level-view" hidden></section>
+  </main>
+
+  <footer class="site-foot">
+    <div><strong>Clio</strong><span>Espace élèves · 2026</span></div>
+    <p>Les expériences sont choisies et publiées par ton professeur. Si un lien est fermé, reviens plus tard.</p>
+    <a href="#/">Tous les niveaux</a>
+  </footer>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../vendor/mqtt.min.js"></script>
+  <script src="../live.js"></script>
+  <script src="../data.js"></script>
+  <script src="eleves.js"></script>
+</body>
+</html>

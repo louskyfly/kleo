@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d2b2e">
+  <title>Habiter les littoraux — carnet de 6e</title>
+  <meta name="description" content="Carnet interactif de géographie : Busan, l’île Maurice et les littoraux du monde. Les questions du cours de 6e, dans un carnet qui se remplit et s’imprime.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../../eleves/#/6e" aria-label="Clio, espace élèves de 6e">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M4 25c4-1 5-4 5-8V8l7 4 7-4v9c0 4 1 7 5 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 21c2-4 6-6 11-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="23.5" cy="9.5" r="2.5" fill="currentColor"/></svg>
+        </span>
+        <span class="brand-copy"><strong>Clio</strong><small>Carnet de géographie</small></span>
+      </a>
+      <div class="topbar-actions">
+        <a class="topbar-link" href="../../eleves/#/6e">Espace élèves</a>
+        <a class="topbar-link topbar-link-clio" href="../../index.html">Clio</a>
+        <button type="button" class="btn btn-carnet" data-open-carnet>
+          <span class="carnet-dot" aria-hidden="true"></span>
+          Mon carnet <span class="carnet-count" id="progress-label">0 / 0</span>
+        </button>
+      </div>
+    </div>
+    <div class="progress-track" aria-hidden="true"><span id="progress-fill"></span></div>
+    <div class="save-line"><span id="save-state">Enregistrement local</span><span class="save-hint">Tes réponses restent sur cet appareil</span></div>
+  </header>
+
+  <main id="contenu">
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span>Géographie · 6e · Chapitre 13</p>
+          <h1>Habiter les <em>littoraux</em></h1>
+          <p class="hero-question">Pourquoi les littoraux sont-ils aussi attractifs ?</p>
+          <p class="hero-text">Quatre fenêtres sur le monde pour comprendre comment les femmes et les hommes habitent, aménagent et protègent les littoraux.</p>
+          <div class="hero-actions">
+            <a class="btn btn-sun" href="#part-port">Commencer le carnet <span aria-hidden="true">→</span></a>
+            <button type="button" class="btn btn-ghost-light" data-open-carnet>Reprendre mes réponses</button>
+          </div>
+          <div class="hero-meta" aria-label="Repères">
+            <span><strong>2</strong> études de cas</span>
+            <span><strong>19</strong> questions</span>
+            <span><strong>1</strong> carte du monde</span>
+          </div>
+        </div>
+        <div class="hero-mosaic" id="hero-mosaic" aria-label="Quatre littoraux dans le monde"></div>
+      </div>
+      <div class="hero-scroll" aria-hidden="true"><span></span>Fais défiler pour entrer dans le carnet</div>
+    </section>
+
+    <section class="section intro-section" id="decouvrir">
+      <header class="section-head">
+        <div>
+          <p class="eyebrow">Quatre fenêtres sur le monde</p>
+          <h2>Les littoraux ne se ressemblent pas tous.</h2>
+        </div>
+        <p class="section-lede">Un port de commerce, une zone industrialo-portuaire, une station balnéaire, une ville de vacances : quatre façons d’habiter le bord de mer.</p>
+      </header>
+      <div class="site-grid" id="site-grid"></div>
+      <div class="cancun-figure" id="cancun-figure"></div>
+    </section>
+
+    <nav class="section-nav" aria-label="Sommaire du carnet">
+      <div class="section-nav-inner">
+        <a href="#part-port" data-section-link><span>I</span>Port de Busan</a>
+        <a href="#part-tourisme" data-section-link><span>II</span>Île Maurice</a>
+        <a href="#part-monde" data-section-link><span>III</span>Le monde</a>
+        <button type="button" data-open-carnet>Mon carnet</button>
+      </div>
+    </nav>
+
+    <div id="parts"></div>
+    <div id="perspective"></div>
+
+    <section class="notions-cta">
+      <div>
+        <p class="eyebrow">Mots du chapitre</p>
+        <h2>Un lexique pour mieux décrire les littoraux.</h2>
+        <p>Conteneur, conflit d’usage, érosion côtière, tourisme durable… Les définitions sont dans ton carnet.</p>
+      </div>
+      <button type="button" class="btn btn-ghost" data-open-carnet>Ouvrir le lexique <span aria-hidden="true">→</span></button>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div>
+      <strong>Habiter les littoraux</strong>
+      <span>Cours de 6eC · 2026-2027 · documents Nathan 2016</span>
+    </div>
+    <div class="foot-links">
+      <a href="../../eleves/#/6e">Espace élèves</a>
+      <a href="../../index.html">Clio</a>
+      <button type="button" class="link-btn" data-print>Imprimer mon carnet</button>
+    </div>
+    <span class="foot-year">© <span id="year">2026</span> · carnet local</span>
+  </footer>
+
+  <!-- Visionneuse de documents -->
+  <div class="doc-modal" id="doc-modal" hidden>
+    <div class="doc-backdrop" data-close-doc></div>
+    <div class="doc-dialog" role="dialog" aria-modal="true" aria-labelledby="doc-title">
+      <header class="doc-head">
+        <div class="doc-heading">
+          <p class="eyebrow" id="doc-counter">1 / 1</p>
+          <h2 id="doc-title">Document</h2>
+        </div>
+        <div class="doc-head-actions">
+          <div class="zoom-group" role="group" aria-label="Zoom">
+            <button type="button" data-zoom-out aria-label="Réduire">−</button>
+            <span id="doc-zoom-label">100 %</span>
+            <button type="button" data-zoom-in aria-label="Agrandir">+</button>
+            <button type="button" class="zoom-reset" data-zoom-reset aria-label="Taille réelle">1:1</button>
+          </div>
+          <button type="button" class="doc-close" id="doc-close" data-close-doc aria-label="Fermer">×</button>
+        </div>
+      </header>
+      <div class="doc-main">
+        <div class="doc-stage" id="doc-stage"><img id="doc-image" alt=""></div>
+        <aside class="doc-info">
+          <p class="doc-caption" id="doc-caption"></p>
+          <p class="doc-source" id="doc-source"></p>
+          <div class="doc-thumbs" id="doc-thumbs" aria-label="Autres documents"></div>
+          <div class="doc-actions">
+            <a id="doc-open" target="_blank" rel="noopener">Ouvrir en grand</a>
+            <a id="doc-download" download>Télécharger</a>
+          </div>
+        </aside>
+      </div>
+      <footer class="doc-foot">
+        <button type="button" data-doc-prev><span aria-hidden="true">←</span> Précédent</button>
+        <span class="doc-foot-hint">Molette ou boutons pour zoomer · flèches pour naviguer</span>
+        <button type="button" data-doc-next>Suivant <span aria-hidden="true">→</span></button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Carnet -->
+  <div class="carnet-scrim" id="carnet-scrim" hidden data-carnet-scrim></div>
+  <aside class="carnet" id="carnet" hidden aria-label="Mon carnet">
+    <header class="carnet-head">
+      <div>
+        <p class="eyebrow">Mon carnet</p>
+        <h2>Habiter les littoraux</h2>
+      </div>
+      <button type="button" class="carnet-close" data-close-carnet aria-label="Fermer le carnet">×</button>
+    </header>
+    <div class="carnet-body">
+      <section class="carnet-progress">
+        <div class="carnet-progress-top"><span>Progression</span><strong id="carnet-answered">0 réponse sur 0</strong></div>
+        <div class="carnet-bar"><span id="carnet-bar"></span></div>
+        <p class="carnet-hint">Tout est enregistré automatiquement sur cet appareil. Tu peux imprimer ou exporter ton carnet à tout moment.</p>
+      </section>
+
+      <section class="carnet-actions">
+        <button type="button" class="btn btn-primary" data-print>Imprimer / PDF</button>
+        <button type="button" class="btn btn-ghost" data-export>Exporter (.json)</button>
+        <button type="button" class="btn btn-ghost btn-danger" data-reset>Effacer mes réponses</button>
+      </section>
+
+      <section class="carnet-glossary">
+        <div class="carnet-section-head"><h3>Mots du chapitre</h3><span>8 définitions</span></div>
+        <div id="glossary-list"></div>
+      </section>
+
+      <section class="carnet-note">
+        <strong>Astuce</strong>
+        <p>Pour rendre ton article, tu peux ajouter une illustration dans la question 8. L’image reste dans ton carnet local et s’imprime avec tes réponses.</p>
+      </section>
+    </div>
+  </aside>
+
+  <div id="print-view" aria-hidden="true"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

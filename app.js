@@ -19,6 +19,11 @@
     { id: 'histoire', label: 'Histoire', icon: 'i-column', art: 'assets/histoire-pyramides.svg', line: 'Enquêtes, contrôles et parcours sur les périodes du programme.' },
     { id: 'geo', label: 'Géographie', icon: 'i-planet', art: 'assets/geo-hemisphere.svg', line: 'Territoires, cartes et enjeux du monde d’aujourd’hui.' }
   ];
+  const STUDENT_LEVELS = [
+    { id: '6e', label: '6e' },
+    { id: '5e', label: '5e' },
+    { id: '3e', label: '3e' }
+  ];
   const subjectFilters = { histoire: 'all', geo: 'all' };
   const SESSIONS_DB = 'https://sync-3626f-default-rtdb.europe-west1.firebasedatabase.app/enquete-regimes-totalitaires/sessions';
   const SESSION_KEY = 'clio_enquete_sessions';
@@ -68,6 +73,17 @@
   const SETTINGS_KEY = 'clio_settings';
   const DEFAULT_SETTINGS = { textSize: 'normal', descriptions: true, compact: false };
   let settings = { ...DEFAULT_SETTINGS };
+  let studentDraft = null;
+  let studentBusy = false;
+
+  function absoluteUrl(url) {
+    if (!url) return '';
+    try { return new URL(url, location.href).href; } catch (e) { return url; }
+  }
+
+  function studentLevelUrl(level) {
+    try { return new URL('eleves/#/' + level, location.href).href; } catch (e) { return 'eleves/#/' + level; }
+  }
 
   function loadSettings() {
     try {
@@ -731,6 +747,7 @@
 
     updateProfGate(KleoLive.gateState());
     renderProfProjects();
+    renderStudentPanel();
   }
 
   function projectIsOpen(projectId) {
@@ -756,7 +773,7 @@
             <div class="qr-box" id="prof-qr-${esc(p.id)}"></div>
             <div class="prof-exp-info">
               <p class="meta">${esc(p.subtitle)}</p>
-              <p class="prof-link">${esc(p.url)}</p>
+              <p class="prof-link">${esc(absoluteUrl(p.url))}</p>
               <div class="prof-exp-actions">
                 <button class="btn btn-primary btn-sm" data-prof-qr="${esc(p.id)}"><svg class="ico"><use href="#i-expand"/></svg>QR en grand</button>
                 <button class="btn btn-ghost btn-sm" data-prof-copy="${esc(p.id)}">Copier le lien</button>
@@ -771,13 +788,99 @@
       .join('');
     projects.forEach((p) => {
       const box = document.getElementById('prof-qr-' + p.id);
-      if (box) KleoLive.makeQR(box, p.url, 180);
+      if (box) KleoLive.makeQR(box, absoluteUrl(p.url), 180);
       if (p.session) {
         const code = sessionCodes()[p.id];
         const sessionQr = document.getElementById('prof-session-qr-' + p.id);
         if (code && sessionQr) KleoLive.makeQR(sessionQr, studentSessionLink(p, code), 160);
       }
     });
+  }
+
+  function studentManifest() {
+    const current = studentDraft || ((window.KleoLive && KleoLive.studentsState) ? KleoLive.studentsState() : null);
+    const levels = {};
+    STUDENT_LEVELS.forEach((level) => {
+      levels[level.id] = { open: current?.levels?.[level.id]?.open !== false };
+    });
+    const experiences = {};
+    (D.PROJECTS || []).forEach((project) => {
+      experiences[project.id] = { visible: current?.experiences?.[project.id]?.visible !== false };
+    });
+    return { levels, experiences };
+  }
+
+  function publishStudentManifest(manifest, successMessage, failureMessage) {
+    if (!window.KleoLive || !KleoLive.publishStudents) { toast('Publication indisponible.'); return; }
+    if (studentBusy) return;
+    studentBusy = true;
+    studentDraft = manifest;
+    renderStudentPanel();
+    KleoLive.publishStudents(manifest, (err) => {
+      studentBusy = false;
+      studentDraft = null;
+      if (err) { toast(failureMessage || 'Publication impossible. Vérifie la connexion.'); renderStudentPanel(); return; }
+      toast(successMessage || 'Espace élèves mis à jour.');
+      renderStudentPanel();
+    });
+  }
+
+  function renderStudentPanel() {
+    const mount = $('#student-admin');
+    if (!mount) return;
+    const projects = D.PROJECTS || [];
+    const manifest = studentManifest();
+
+    const levelCards = STUDENT_LEVELS.map((level) => {
+      const open = manifest.levels[level.id].open !== false;
+      const list = projects.filter((project) => project.level === level.id);
+      const visible = list.filter((project) => manifest.experiences[project.id]?.visible !== false).length;
+      const url = studentLevelUrl(level.id);
+      return `<article class="student-level${open ? '' : ' is-closed'}">
+        <div class="student-level-top">
+          <span class="student-level-name">${esc(level.label)}</span>
+          <span class="badge ${open ? 'is-open' : 'is-closed'}">${open ? 'Lien ouvert' : 'Lien fermé'}</span>
+        </div>
+        <p class="student-level-count">${visible} expérience${visible > 1 ? 's' : ''} visible${visible > 1 ? 's' : ''}${list.length ? ` sur ${list.length}` : ''}</p>
+        <p class="student-link">${esc(url)}</p>
+        <div class="student-level-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-student-copy="${esc(level.id)}"${studentBusy ? ' disabled' : ''}>Copier</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-student-qr="${esc(level.id)}"${studentBusy ? ' disabled' : ''}>QR</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-student-open="${esc(level.id)}"${studentBusy ? ' disabled' : ''}>Ouvrir</button>
+          <button type="button" class="btn ${open ? 'btn-ghost' : 'btn-primary'} btn-sm" data-student-level-toggle="${esc(level.id)}"${studentBusy ? ' disabled' : ''}>${open ? 'Fermer le lien' : 'Ouvrir le lien'}</button>
+        </div>
+      </article>`;
+    }).join('');
+
+    const expRows = projects.map((project) => {
+      const visible = manifest.experiences[project.id]?.visible !== false;
+      const subject = (D.SUBJECTS[project.subject] || D.SUBJECTS.histoire).label;
+      return `<div class="student-exp-row${visible ? '' : ' is-hidden'}">
+        <div class="student-exp-main">
+          <strong>${esc(project.title)}</strong>
+          <span>${esc(subject)} · ${esc(project.level)} · ${Number(project.duration) || 0} min</span>
+        </div>
+        <button type="button" class="student-switch${visible ? ' is-on' : ''}" data-student-exp-toggle="${esc(project.id)}" aria-pressed="${visible}"${studentBusy ? ' disabled' : ''}>
+          <span class="student-switch-track" aria-hidden="true"><span></span></span>
+          <span>${visible ? 'Visible' : 'Masquée'}</span>
+        </button>
+      </div>`;
+    }).join('');
+
+    mount.innerHTML = `<section class="panel student-admin">
+      <div class="prof-card-head">
+        <div><span class="badge badge-terre">Espace élèves</span><h2>Liens et disponibilité</h2></div>
+        <span class="badge is-open">Publication directe</span>
+      </div>
+      <p class="meta">Un lien unique par niveau. Ouvre ou ferme chaque lien, puis choisis les expériences que les élèves voient dans leur espace.</p>
+      <div class="student-level-grid">${levelCards}</div>
+      <div class="student-exp-head">
+        <h3>Expériences visibles</h3>
+        <span class="meta">${projects.filter((project) => manifest.experiences[project.id]?.visible !== false).length} sur ${projects.length}</span>
+      </div>
+      <div class="student-exp-list">${expRows || '<p class="meta">Aucune expérience dans la bibliothèque.</p>'}</div>
+      <p class="meta tiny">Les changements sont publiés en quelques secondes. Le lien élève reste une commodité de classe : il ne protège pas des données sensibles.</p>
+    </section>`;
   }
 
   function sessionBlock(project) {
@@ -1223,7 +1326,7 @@
     const profQr = t.closest('[data-prof-qr]');
     if (profQr) {
       const project = (D.PROJECTS || []).find((p) => p.id === profQr.dataset.profQr);
-      if (project) openQrScreen(project.url, project.title);
+      if (project) openQrScreen(absoluteUrl(project.url), project.title);
       return;
     }
 
@@ -1231,7 +1334,7 @@
     if (profCopy) {
       const project = (D.PROJECTS || []).find((p) => p.id === profCopy.dataset.profCopy);
       if (project) {
-        navigator.clipboard?.writeText(project.url).then(
+        navigator.clipboard?.writeText(absoluteUrl(project.url)).then(
           () => toast('Lien copié.'),
           () => toast('Copie impossible sur ce navigateur.')
         );
@@ -1242,7 +1345,7 @@
     const profOpen = t.closest('[data-prof-open]');
     if (profOpen) {
       const project = (D.PROJECTS || []).find((p) => p.id === profOpen.dataset.profOpen);
-      if (project) window.open(project.url, '_blank', 'noopener');
+      if (project) window.open(absoluteUrl(project.url), '_blank', 'noopener');
       return;
     }
 
@@ -1334,6 +1437,62 @@
       return;
     }
 
+    const studentCopy = t.closest('[data-student-copy]');
+    if (studentCopy) {
+      const level = STUDENT_LEVELS.find((item) => item.id === studentCopy.dataset.studentCopy);
+      if (!level) return;
+      const url = studentLevelUrl(level.id);
+      navigator.clipboard?.writeText(url).then(
+        () => toast(`Lien ${level.label} copié.`),
+        () => toast('Copie impossible sur ce navigateur.')
+      );
+      return;
+    }
+
+    const studentQr = t.closest('[data-student-qr]');
+    if (studentQr) {
+      const level = STUDENT_LEVELS.find((item) => item.id === studentQr.dataset.studentQr);
+      if (level) openQrScreen(studentLevelUrl(level.id), `Espace élèves · ${level.label}`);
+      return;
+    }
+
+    const studentOpen = t.closest('[data-student-open]');
+    if (studentOpen) {
+      const level = STUDENT_LEVELS.find((item) => item.id === studentOpen.dataset.studentOpen);
+      if (level) window.open(studentLevelUrl(level.id), '_blank', 'noopener');
+      return;
+    }
+
+    const studentLevelToggle = t.closest('[data-student-level-toggle]');
+    if (studentLevelToggle) {
+      const level = STUDENT_LEVELS.find((item) => item.id === studentLevelToggle.dataset.studentLevelToggle);
+      if (!level) return;
+      const manifest = studentManifest();
+      const next = manifest.levels[level.id].open === false;
+      manifest.levels[level.id].open = next;
+      publishStudentManifest(
+        manifest,
+        next ? `Lien ${level.label} ouvert.` : `Lien ${level.label} fermé.`,
+        'Publication impossible. Vérifie la connexion.'
+      );
+      return;
+    }
+
+    const studentExpToggle = t.closest('[data-student-exp-toggle]');
+    if (studentExpToggle) {
+      const project = (D.PROJECTS || []).find((p) => p.id === studentExpToggle.dataset.studentExpToggle);
+      if (!project) return;
+      const manifest = studentManifest();
+      const next = manifest.experiences[project.id].visible === false;
+      manifest.experiences[project.id].visible = next;
+      publishStudentManifest(
+        manifest,
+        next ? `« ${project.title} » est visible pour les élèves.` : `« ${project.title} » est masquée pour les élèves.`,
+        'Publication impossible. Vérifie la connexion.'
+      );
+      return;
+    }
+
     if (t.closest('[data-go]')) { go(t.closest('[data-go]').dataset.go); return; }
 
     const scrollEl = t.closest('[data-scroll]');
@@ -1351,13 +1510,13 @@
     const projectLaunch = t.closest('[data-project-launch]');
     if (projectLaunch) {
       const pr = (D.PROJECTS || []).find((x) => x.id === projectLaunch.dataset.projectLaunch);
-      if (pr) window.open(pr.url, '_blank', 'noopener');
+      if (pr) window.open(absoluteUrl(pr.url), '_blank', 'noopener');
       return;
     }
     const projectTeacher = t.closest('[data-project-teacher]');
     if (projectTeacher) {
       const pr = (D.PROJECTS || []).find((x) => x.id === projectTeacher.dataset.projectTeacher);
-      if (pr) window.open(pr.teacherUrl, '_blank', 'noopener');
+      if (pr) window.open(absoluteUrl(pr.teacherUrl), '_blank', 'noopener');
       return;
     }
 
@@ -1452,7 +1611,7 @@
     }
     if (t.closest('#prof-project-open')) {
       const project = (D.PROJECTS || [])[0];
-      if (project) window.open(project.url, '_blank', 'noopener');
+      if (project) window.open(absoluteUrl(project.url), '_blank', 'noopener');
       return;
     }
 
@@ -2048,6 +2207,7 @@
     KleoLive.onGate((g) => {
       updateProfGate(g);
       renderProfProjects();
+      renderStudentPanel();
       const json = JSON.stringify(g.texts || {});
       if (json !== lastTextsJson) {
         lastTextsJson = json;
