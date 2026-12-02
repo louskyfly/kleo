@@ -297,6 +297,26 @@
       { title: 'Carte', detail: 'Carte mentale sourcée' },
       { title: 'Envoi', detail: 'Copie transmise au professeur' }
     ]
+  }, {
+    id: 'proj_littoraux',
+    title: 'Habiter les littoraux',
+    subtitle: 'Busan, l’île Maurice et les littoraux du monde',
+    subject: 'geo',
+    level: '6e',
+    duration: 60,
+    questions: 19,
+    acts: 3,
+    description: "Un carnet interactif de géographie pour étudier deux littoraux très différents : le port de Busan, en Corée du Sud, et l’île Maurice, destination touristique. Les questions du cours sont conservées ; les documents, les cartes et les réponses s’organisent dans un carnet qui s’enregistre, s’imprime et s’exporte.",
+    url: 'projects/habiter-littoraux/',
+    teacherUrl: 'index.html#/prof',
+    cover: 'projects/habiter-littoraux.png',
+    tags: ['Étude de cas', 'Busan', 'Île Maurice', 'Carte', 'Carnet'],
+    credit: 'D’après le cours de 6eC 2026-2027 · documents Nathan 2016',
+    phases: [
+      { title: 'I · Busan', detail: 'Un littoral portuaire densément aménagé' },
+      { title: 'II · L’île Maurice', detail: 'Un littoral touristique entre attraits et tensions' },
+      { title: 'III · Le monde', detail: 'Les littoraux dans le monde' }
+    ]
   }];
 
   /* ------------------------------------------------------------

@@ -1,6 +1,6 @@
 # Clio — la bibliothèque d'expériences
 
-> **Mode bibliothèque (actuel).** L'interface ne montre que la bibliothèque, rangée en dossiers **6e, 5e, 4e, 3e** : *Mystère en Égypte* (6e), *Le monde des cités grecques* (6e) et *URSS de Staline / Allemagne nazie* (3e). Un clic ouvre l'expérience, sans fiche intermédiaire. L'atelier (import, génération, éditeur, séances) est **masqué, pas supprimé** : il suffit de passer `LIBRARY_ONLY` à `false` en haut de `app/app.js` pour le réafficher.
+> **Mode bibliothèque (actuel).** L'interface ne montre que la bibliothèque, rangée en dossiers **6e, 5e, 4e, 3e** : *Mystère en Égypte* (6e), *Le monde des cités grecques* (6e), *Habiter les littoraux* (6e, géographie) et *URSS de Staline / Allemagne nazie* (3e). Un clic ouvre l'expérience, sans fiche intermédiaire. L'atelier (import, génération, éditeur, séances) est **masqué, pas supprimé** : il suffit de passer `LIBRARY_ONLY` à `false` en haut de `app/app.js` pour le réafficher.
 
 > **Panneau d'accès.** Code professeur : `314324` (défini dans `app/live.js`, jamais affiché dans la page). Chaque expérience a son lien, son QR, un **QR plein écran** pour le tableau et son propre bouton **Fermer / Rouvrir**, indépendamment des autres.
 
@@ -16,6 +16,7 @@ Kléo transforme un cours en **séance interactive** : pages, frise, carte, cart
 - **Projets invités** : « Mystère en Égypte » (6e) et « Le monde des cités grecques » (6e), fiches, structures et lancement des enquêtes.
 - **Structures de séance** : découverte, analyse de document, enquête, révision, évaluation, page blanche.
 - **Classe et QR** : panneau professeur, ouverture/fermeture de l'accès au site, QR de séance et QR du projet.
+- **Espace élèves** : un portail par niveau (6e, 5e, 3e), des liens uniques, des QR, et des expériences visibles ou masquées depuis Clio.
 - **Éditeur fonctionnel** : 9 types de pages, formulaires de contenu, réorganisation, duplication et suppression.
 - **Constructeur de quiz** : questions, réponses, bonne réponse, messages de correction, vrai/faux, aperçu immédiat.
 - **Mode séance** : score, correction question par question, sommaire, notes du professeur, minuteur, clavier et tactile.
@@ -78,6 +79,26 @@ Le jeu reste hébergé séparément : [yhglasalle.github.io/mystere-en-egypte](h
 
 L'activité reste hébergée séparément : [yhglasalle.github.io/enquete-cites-grecques](https://yhglasalle.github.io/enquete-cites-grecques/).
 
+## Habiter les littoraux (6e, géographie)
+
+Un carnet interactif qui reprend le cours de 6eC 2026-2027 **sans changer les questions** : le port de Busan, l’île Maurice, puis les littoraux du monde. Les documents du manuel sont intégrés dans une visionneuse zoomable, les réponses s’enregistrent sur l’appareil, le schéma de l’article est proposé sous forme de carte à compléter, et le carnet peut être imprimé ou exporté en JSON.
+
+- **Dans Clio** : carte « Habiter les littoraux », matière Géographie, niveau 6e.
+- **Expérience** : `projects/habiter-littoraux/`.
+- **Pour les élèves** : visible dans l’espace élèves de 6e si le professeur la laisse visible.
+
+## Espace élèves
+
+Un portail séparé, sans compte, pour que les élèves retrouvent les expériences publiées par le professeur.
+
+- **Accueil** : `eleves/` — trois cartes de niveau.
+- **Liens uniques** : `eleves/#/6e`, `eleves/#/5e`, `eleves/#/3e`.
+- **Panneau professeur** : dans `#/prof`, section **Espace élèves**. On y copie le lien d’un niveau, on affiche son QR, on ouvre ou ferme le lien, et on rend chaque expérience **visible** ou **masquée**.
+- **Publication** : l’état est publié sur le broker MQTT déjà utilisé par Clio (topic `kleo/live/7d3f9a1c/students/v1`), en message retenu. Les élèves le reçoivent en quelques secondes.
+- **Sécurité** : c’est un verrou de classe, pas une protection forte. Les liens directs d’une expérience restent techniquement accessibles ; le panneau permet aussi de fermer l’expérience elle-même.
+
+L’espace élèves fonctionne même si le broker est momentanément injoignable : il retombe alors sur l’état local par défaut (tout ouvert, tout visible).
+
 ## Utiliser Kléo
 
 1. **Créer** une séance : titre, matière, niveau, durée, structure, quiz initial.
@@ -115,9 +136,12 @@ app/                    application v2 (aucune dépendance)
   v2.css                édition, tiroirs, formulaires
   projects.css          projets invités et structures de séance
   access.css            écran d'accès, panneau et QR
-  live.js               porte de classe, MQTT, publication de séance, QR
+  live.js               porte de classe, MQTT, publication de séance, QR, espace élèves
+  students-admin.css    panneau « Espace élèves » (liens par niveau, visibilité)
   vendor/               mqtt.min.js, qrcode.min.js
   projects/             visuels des projets
+  projects/habiter-littoraux/  carnet de 6e (Busan, île Maurice, carte du monde)
+  eleves/               portail élèves (liens 6e, 5e, 3e)
   assets/europe.svg     fond de carte (Natural Earth, domaine public)
 mockup/                 maquette v1 conservée pour référence
 docs/

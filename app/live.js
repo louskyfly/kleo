@@ -11,13 +11,14 @@ window.KleoLive = (() => {
   const SESSION_PREFIX = ROOT + '/session/';
   const PROJECT_PREFIX = ROOT + '/project/';
   const TEXTS_TOPIC = ROOT + '/texts';
+  const STUDENTS_TOPIC = ROOT + '/students/v1';
   const TEACHER_CODE = '314324';
   const APP_URL = location.protocol === 'file:'
     ? 'https://louskyfly.github.io/kleo/'
     : location.href.split('#')[0];
 
   const $ = (s, r = document) => r.querySelector(s);
-  const state = { open: true, updatedAt: null, known: false, projects: {}, texts: null };
+  const state = { open: true, updatedAt: null, known: false, projects: {}, texts: null, students: null };
   const listeners = new Set();
 
   let client = null;
@@ -62,6 +63,7 @@ window.KleoLive = (() => {
       client.subscribe(GATE_TOPIC, { qos: 1 });
       client.subscribe(PROJECT_PREFIX + '+', { qos: 1 });
       client.subscribe(TEXTS_TOPIC, { qos: 1 });
+      client.subscribe(STUDENTS_TOPIC, { qos: 1 });
       connectWaiters.forEach((w) => w?.(true));
       connectWaiters = [];
       cb?.(true);
@@ -71,6 +73,14 @@ window.KleoLive = (() => {
         try {
           const data = JSON.parse(payload.toString());
           state.texts = data && typeof data === 'object' ? data : {};
+          emit();
+        } catch (e) {}
+        return;
+      }
+      if (topic === STUDENTS_TOPIC) {
+        try {
+          const data = JSON.parse(payload.toString());
+          state.students = data && typeof data === 'object' ? data : null;
           emit();
         } catch (e) {}
         return;
@@ -143,6 +153,27 @@ window.KleoLive = (() => {
         cb?.(err || null);
       });
     });
+  }
+
+  function publishStudents(manifest, cb) {
+    connect((ok) => {
+      if (!ok) { cb?.(new Error('Connexion au serveur de classe impossible.')); return; }
+      const payload = { ...(manifest || {}), updatedAt: new Date().toISOString() };
+      client.publish(STUDENTS_TOPIC, JSON.stringify(payload), { qos: 1, retain: true }, (err) => {
+        if (!err) { state.students = payload; emit(); }
+        cb?.(err || null);
+      });
+    });
+  }
+
+  function onStudents(cb) {
+    listeners.add(cb);
+    cb({ ...state });
+    return () => listeners.delete(cb);
+  }
+
+  function studentsState() {
+    return state.students;
   }
 
   function projectState(projectId) {
@@ -253,10 +284,10 @@ window.KleoLive = (() => {
   }
 
   function startGate() {
+    connect();
     if (!isProf()) {
       setGateContent('loading');
       showGate();
-      connect();
       setTimeout(() => {
         if (!state.known) { state.known = true; state.open = true; emit(); applyGate(); }
       }, 2600);
@@ -279,6 +310,9 @@ window.KleoLive = (() => {
     publishProjectGate,
     projectState,
     publishTexts,
+    publishStudents,
+    onStudents,
+    studentsState,
     texts: () => state.texts || {},
     publishSession,
     fetchSession,
