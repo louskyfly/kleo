@@ -111,6 +111,10 @@ h1, h2, p { margin: 0; }
 .sync-state .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
 .sync-state.is-live .dot { background: var(--forest); box-shadow: 0 0 0 4px rgba(30, 74, 65, .12); }
 
+/* Un lien de niveau est autonome : on ne propose pas les autres niveaux. */
+body.is-level-view .level-nav,
+body.is-level-view #foot-all-levels { display: none !important; }
+
 /* ---------- Accueil ---------- */
 .home-hero {
   position: relative; overflow: hidden; color: var(--paper);

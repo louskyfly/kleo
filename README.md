@@ -99,6 +99,18 @@ Un portail séparé, sans compte, pour que les élèves retrouvent les expérien
 
 L’espace élèves fonctionne même si le broker est momentanément injoignable : il retombe alors sur l’état local par défaut (tout ouvert, tout visible).
 
+## Nouveautés (décembre 2026)
+
+- **Un lien par niveau, vraiment séparé** : le lien `eleves/#/6e` n’affiche que la 6e, `#/3e` que la 3e, etc. Plus de menu pour passer d’un niveau à l’autre depuis un lien de classe.
+- **Les documents avant les questions** dans le carnet *Habiter les littoraux*, avec textes retapés, chiffres clés et vocabulaire remis en page.
+- **Zoom et page entière** sur les cartes et photographies.
+- **Fermer une expérience** dans Clio la retire aussi de l’espace élèves ; **rouvrir** la remet à disposition.
+- **Liens de niveau** : ouvrir ou fermer chaque lien depuis **Clio > Panneau > Espace élèves**, avec copie du lien et QR.
+
+## Pour les élèves
+
+Chaque classe reçoit un lien unique. L’élève ouvre ce lien, voit uniquement les expériences que le professeur a laissées ouvertes pour son niveau, puis clique sur « Ouvrir l’expérience ». Le carnet se remplit et s’enregistre sur l’appareil ; les documents se lisent sur place et se zooment. Si le lien est fermé, un écran explicatif s’affiche.
+
 ## Utiliser Kléo
 
 1. **Créer** une séance : titre, matière, niveau, durée, structure, quiz initial.
