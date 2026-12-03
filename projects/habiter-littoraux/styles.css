@@ -474,6 +474,26 @@ ol, ul { padding: 0; list-style: none; }
 .map-task-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .map-task-image { border: 0; padding: 0; background: #fff; min-height: 300px; }
 .map-task-image img { width: 100%; height: 100%; object-fit: contain; }
+/* Fin du carnet : téléchargement PDF */
+.finish-section {
+  margin-top: 26px; padding: 30px; border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--lagoon-deep), var(--lagoon)); color: #fff;
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 26px; align-items: end;
+  box-shadow: var(--shadow-md);
+}
+.finish-section .eyebrow { color: var(--sun-soft); }
+.finish-copy h3 { font-family: var(--font-display); font-size: 30px; font-weight: 500; line-height: 1.05; letter-spacing: -.03em; margin: 8px 0 10px; }
+.finish-copy > p { font-size: 14px; line-height: 1.6; color: rgba(255,255,255,.86); max-width: 52ch; }
+.finish-fields { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; margin-top: 18px; }
+.finish-section .field { color: rgba(255,255,255,.9); }
+.finish-section .field input { background: #fff; color: var(--ink); }
+.finish-action { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.btn-pdf { justify-content: center; min-height: 58px; font-size: 16px; }
+.finish-status { font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,.82); text-align: center; }
+@media (max-width: 760px) {
+  .finish-section { grid-template-columns: 1fr; padding: 22px; }
+  .finish-fields { grid-template-columns: 1fr; }
+}
 .mindmap-section { margin-top: 26px; padding: 26px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
 .mindmap-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .mindmap-head h3 { font-family: var(--font-display); font-size: 28px; font-weight: 500; letter-spacing: -.03em; margin-top: 4px; }
