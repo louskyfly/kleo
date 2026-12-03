@@ -223,7 +223,7 @@
     if (kind === 'image') {
       return `<button type="button" class="doc-card doc-card-image ${doc.fit === 'contain' ? 'is-contain' : ''}" data-open-doc="${esc(doc.id)}">
         <span class="doc-thumb"><img src="${esc(doc.image)}" alt="${esc(doc.title)}" loading="lazy"></span>
-        <span class="doc-body"><span class="doc-kicker">${esc(kicker)}</span><strong>${esc(doc.title)}</strong><span class="doc-hint">Ouvrir et zoomer</span></span>
+        <span class="doc-body"><span class="doc-kicker">${esc(kicker)}</span><strong>${esc(doc.title)}</strong><span class="doc-hint">Ouvrir et zoomer</span><span class="doc-source-line">Source : ${esc(doc.source || 'Manuel d’histoire-géographie 6e, Nathan 2016')}</span></span>
       </button>`;
     }
     let preview = '';
@@ -240,7 +240,7 @@
     }
     return `<button type="button" class="doc-card doc-card-${esc(kind)}" data-open-doc="${esc(doc.id)}">
       <span class="doc-preview">${preview}</span>
-      <span class="doc-body"><span class="doc-kicker">${esc(kicker)}</span><strong>${esc(doc.title)}</strong><span class="doc-hint">Lire le document</span></span>
+      <span class="doc-body"><span class="doc-kicker">${esc(kicker)}</span><strong>${esc(doc.title)}</strong><span class="doc-hint">Lire le document</span><span class="doc-source-line">Source : ${esc(doc.source || 'Manuel d’histoire-géographie 6e, Nathan 2016')}</span></span>
     </button>`;
   }
 
@@ -262,6 +262,10 @@
             <p>Les textes sont retapés pour être lisibles. Les cartes et les photographies s’ouvrent en grand et se zooment.</p>
           </header>
           ${(part.docGroups || []).map((group) => docStripHTML(part, group)).join('')}
+          <details class="doc-sources">
+            <summary>Sources des documents</summary>
+            <ul>${part.docs.map((doc) => `<li><strong>${esc(doc.title)}</strong> — ${esc(doc.source || 'Manuel d’histoire-géographie 6e, Nathan 2016')}</li>`).join('')}</ul>
+          </details>
         </div>
         <div class="questions-head">
           <p class="eyebrow">À toi de jouer</p>
@@ -292,7 +296,7 @@
               <img src="${esc(p.map)}" alt="Carte des littoraux dans le monde" loading="lazy">
               <span class="image-zoom">Agrandir la carte</span>
             </button>
-            <figcaption>Les littoraux dans le monde. Documents du manuel.</figcaption>
+            <figcaption>Source : manuel d’histoire-géographie 6e, Nathan 2016.</figcaption>
           </figure>
           <aside class="map-legend reveal">
             <p class="eyebrow">Lire la carte</p>
@@ -320,6 +324,7 @@
               <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.blankMap)}" data-full-page="img/page-14.jpg" data-image-title="Carte à reproduire" data-image-caption="Carte vierge à imprimer et à compléter.">Voir la carte</button>
               <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.correctedMap)}" data-full-page="img/page-15.jpg" data-image-title="Carte complétée — modèle" data-image-caption="Un exemple de carte complétée pour vérifier ton travail.">Voir un modèle</button>
             </div>
+            <p class="map-task-source">Source : manuel d’histoire-géographie 6e, Nathan 2016.</p>
           </div>
           <button type="button" class="map-task-image" data-open-image="${esc(p.blankMap)}" data-full-page="img/page-14.jpg" data-image-title="Carte à reproduire" data-image-caption="Carte vierge à imprimer et à compléter." aria-label="Voir la carte vierge">
             <img src="${esc(p.blankMap)}" alt="Carte vierge des littoraux dans le monde" loading="lazy">
@@ -565,7 +570,7 @@
   }
 
   function openImage(src, title, caption, fullPage) {
-    openViewer([{ title, kind: 'image', image: src, fullPage: fullPage || null, caption, source: 'Document du manuel' }], 0);
+    openViewer([{ title, kind: 'image', image: src, fullPage: fullPage || null, caption, source: 'Manuel d’histoire-géographie 6e, Nathan 2016' }], 0);
   }
 
   function openViewer(items, index) {
@@ -634,7 +639,7 @@
 
     if (title) title.textContent = item.title || 'Document';
     if (caption) caption.textContent = item.caption || (isImage ? '' : 'Document retapé pour une lecture confortable.');
-    if (source) source.textContent = item.source || '';
+    if (source) source.textContent = item.source ? `Source : ${item.source}` : 'Source : manuel d’histoire-géographie 6e, Nathan 2016';
     if (counter) counter.textContent = `${state.viewerIndex + 1} / ${state.viewerItems.length}`;
     if (thumbs) {
       thumbs.innerHTML = state.viewerItems.map((it, i) => `<button type="button" class="doc-thumb-btn${i === state.viewerIndex ? ' is-on' : ''}" data-viewer-index="${i}" aria-label="${esc(it.title)}">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy">` : `<span class="thumb-text">${esc(it.num || 'Doc')}</span>`}</button>`).join('');
@@ -667,8 +672,8 @@
       if (img) { img.hidden = true; img.removeAttribute('src'); }
       if (reader) {
         reader.hidden = false;
-        reader.innerHTML = readerHTML(item);
-        reader.style.fontSize = `${18 * state.fontScale}px`;
+        reader.innerHTML = `${readerHTML(item)}<p class="reader-source">Source : ${esc(item.source || 'Manuel d’histoire-géographie 6e, Nathan 2016')}</p>`;
+        reader.style.fontSize = `${20 * state.fontScale}px`;
       }
       stage?.classList.add('is-reader');
       const label = $('#doc-read-label');
@@ -708,7 +713,7 @@
   function setFontScale(next) {
     state.fontScale = Math.max(0.85, Math.min(1.6, next));
     const reader = $('#doc-reader');
-    if (reader) reader.style.fontSize = `${18 * state.fontScale}px`;
+    if (reader) reader.style.fontSize = `${20 * state.fontScale}px`;
     const label = $('#doc-read-label');
     if (label) label.textContent = `${Math.round(state.fontScale * 100)} %`;
   }
@@ -790,6 +795,10 @@
       <article class="print-q"><h3>Carte à reproduire</h3><p><strong>Titre :</strong> ${esc(state.answers['carte-titre'] || '—')}</p><p><strong>Légende :</strong> ${state.answers['carte-legende'] ? nl2br(state.answers['carte-legende']) : '—'}</p></article>
     </section>`;
 
+    const sources = `<section class="print-part print-sources"><h2>Sources des documents</h2>
+      ${D.parts.map((part) => `<h3>${esc(part.kicker)}. ${esc(part.title)}</h3><ul>${part.docs.map((doc) => `<li><strong>${esc(doc.title)}</strong> — ${esc(doc.source || 'Manuel d’histoire-géographie 6e, Nathan 2016')}</li>`).join('')}</ul>`).join('')}
+    </section>`;
+
     const mount = $('#print-view');
     if (!mount) return;
     mount.setAttribute('aria-hidden', 'false');
@@ -798,7 +807,7 @@
       <h1>Habiter les littoraux</h1>
       <p>Pourquoi les littoraux sont-ils aussi attractifs ?</p>
       <div class="print-id"><span>Nom : </span><i></i><span>Classe : </span><i></i><span>Date : </span><i></i></div>
-    </header>${parts}${perspective}
+    </header>${parts}${perspective}${sources}
     <footer class="print-foot">Cours de 6eC · 2026-2027 · documents Nathan 2016 · carnet enregistré sur cet appareil.</footer>`;
   }
 
