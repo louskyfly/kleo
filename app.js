@@ -1426,11 +1426,18 @@
       const project = (D.PROJECTS || []).find((p) => p.id === profToggle.dataset.profToggle);
       if (!project) return;
       const open = projectIsOpen(project.id);
+      const nextOpen = !open;
       profToggle.disabled = true;
-      KleoLive.publishProjectGate(project.id, !open, (err) => {
+      KleoLive.publishProjectGate(project.id, nextOpen, (err) => {
         profToggle.disabled = false;
         if (err) { toast('Connexion au serveur de classe impossible.'); return; }
-        toast(open ? 'Expérience fermée.' : 'Expérience rouverte.');
+        const manifest = studentManifest();
+        manifest.experiences[project.id].visible = nextOpen;
+        publishStudentManifest(
+          manifest,
+          nextOpen ? `« ${project.title} » est rouverte et de nouveau visible.` : `« ${project.title} » est fermée et retirée de l’espace élèves.`,
+          'Le lien direct est fermé, mais la mise à jour de l’espace élèves a échoué.'
+        );
         renderProfProjects();
         renderProjects();
       });

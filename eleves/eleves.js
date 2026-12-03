@@ -51,8 +51,12 @@
     try { return new URL('../' + project.url, location.href).href; } catch (e) { return project.url; }
   }
 
-  function projectsFor(levelId) {
+  function allProjectsFor(levelId) {
     return (D.PROJECTS || []).filter((project) => project.level === levelId && experienceVisible(project.id));
+  }
+
+  function projectsFor(levelId) {
+    return allProjectsFor(levelId).filter((project) => projectOpen(project.id));
   }
 
   function subjectLabel(project) {
@@ -100,6 +104,7 @@
   }
 
   function renderHome() {
+    document.body.classList.remove('is-level-view');
     $('#home-hero').hidden = false;
     $('#level-view').hidden = true;
     const mount = $('#home-levels');
@@ -137,6 +142,7 @@
   function renderLevel(levelId) {
     const level = levelById(levelId);
     if (!level) { renderHome(); return; }
+    document.body.classList.add('is-level-view');
     $('#home-hero').hidden = true;
     const mount = $('#level-view');
     mount.hidden = false;
@@ -150,24 +156,24 @@
         <p>Le professeur a fermé l’accès à ce niveau pour le moment. Reviens un peu plus tard : le lien s’ouvrira à nouveau.</p>
         <div class="closed-actions">
           <button type="button" class="btn btn-primary" data-retry>Réessayer</button>
-          <a class="btn btn-ghost" href="#/">Voir les autres niveaux</a>
         </div>
       </section>`;
       return;
     }
 
-    const list = projectsFor(level.id);
+    const all = allProjectsFor(level.id);
+    const list = all.filter((project) => projectOpen(project.id));
     const cards = list.length
       ? `<div class="exp-grid">${list.map(projectCard).join('')}</div>`
       : `<div class="empty-level">
           <span class="empty-mark" aria-hidden="true">${esc(level.label)}</span>
-          <h2>Aucune expérience pour l’instant.</h2>
-          <p>Les prochaines activités de ${esc(level.label)} viendront se ranger ici. Reviens bientôt.</p>
-          <a class="btn btn-ghost" href="#/">Choisir un autre niveau</a>
+          <h2>${all.length ? 'Les expériences sont fermées.' : 'Aucune expérience pour l’instant.'}</h2>
+          <p>${all.length
+            ? 'Le professeur a fermé les expériences de cette classe pour le moment. Reviens un peu plus tard.'
+            : `Les prochaines activités de ${esc(level.label)} viendront se ranger ici. Reviens bientôt.`}</p>
         </div>`;
 
     mount.innerHTML = `<header class="level-head">
-      <a class="back-link" href="#/">← Tous les niveaux</a>
       <p class="eyebrow">${esc(level.kicker)} ${esc(level.label)}</p>
       <div class="level-title-row">
         <h1>Classe de <em>${esc(level.label)}</em></h1>
