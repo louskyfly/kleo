@@ -82,7 +82,7 @@
   }
 
   function studentLevelUrl(level) {
-    try { return new URL('eleves/#/' + level, location.href).href; } catch (e) { return 'eleves/#/' + level; }
+    try { return new URL('eleves/?v=20261203b#/' + level, location.href).href; } catch (e) { return 'eleves/?v=20261203b#/' + level; }
   }
 
   function loadSettings() {
