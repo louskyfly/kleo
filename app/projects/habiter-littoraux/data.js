@@ -87,7 +87,7 @@ window.LittorauxData = (() => {
           fullPage: 'img/page-04.jpg',
           fit: 'cover',
           caption: 'Carte du port et des aménagements de Busan.',
-          source: 'Carte du manuel'
+          source: 'Carte du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'b3',
@@ -98,7 +98,7 @@ window.LittorauxData = (() => {
           fullPage: 'img/page-04.jpg',
           fit: 'cover',
           caption: 'Le littoral de Busan concentre de plus en plus les humains et leurs activités.',
-          source: 'Photographie'
+          source: 'Photographie du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'b4',
@@ -109,7 +109,7 @@ window.LittorauxData = (() => {
           fullPage: 'img/page-04.jpg',
           fit: 'cover',
           caption: 'L’usine de Busan de Renault produit environ 300 000 véhicules par an, exportés par cargo dans le monde entier. L’usine est construite sur un terre-plein à l’ouest de Busan.',
-          source: 'Photographie et texte du manuel'
+          source: 'Photographie et texte du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'b1-key',
@@ -122,7 +122,7 @@ window.LittorauxData = (() => {
             { value: '4 730', label: 'hab./km²', note: 'Corée du Sud : 492 hab./km²' },
             { value: '6e', label: 'port mondial', note: 'pour les conteneurs' }
           ],
-          source: 'Chiffres clés du manuel'
+          source: 'Chiffres clés du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'b1-vocab',
@@ -133,7 +133,7 @@ window.LittorauxData = (() => {
             { term: 'Conteneur', def: 'Grande caisse métallique utilisée pour transporter des marchandises diverses (objets de la vie de tous les jours, produits alimentaires…).' },
             { term: 'Littoral industrialo-portuaire', def: 'Littoral qui concentre des activités portuaires et industrielles.' }
           ],
-          source: 'Vocabulaire du manuel'
+          source: 'Vocabulaire du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'b5',
@@ -142,7 +142,7 @@ window.LittorauxData = (() => {
           kind: 'text',
           text: 'La route circulaire qui relie les différents terminaux, notamment l’ancien et le nouveau port, est régulièrement bloquée par les camions du port et les voitures des habitants de la ville.',
           fullPage: 'img/page-07.jpg',
-          source: 'Texte du manuel'
+          source: 'Texte du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'b6',
@@ -162,7 +162,7 @@ window.LittorauxData = (() => {
             { term: 'Conflit d’usage', def: 'Opposition entre différents usagers d’un même lieu, au sujet des ressources naturelles ou de l’utilisation de cet espace.' },
             { term: 'Terminal', def: 'Installation aménagée pour le chargement et le déchargement des marchandises (conteneurs, matières premières, hydrocarbures…).' }
           ],
-          source: 'Vocabulaire du manuel'
+          source: 'Vocabulaire du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'b7',
@@ -173,7 +173,7 @@ window.LittorauxData = (() => {
           fullPage: 'img/page-07.jpg',
           fit: 'cover',
           caption: 'À 25 km de l’ancien port devenu trop petit, le nouveau port de Busan est construit sur un terre-plein artificiel. Aujourd’hui, 23 des 45 nouveaux terminaux à conteneurs prévus pour 2020 sont ouverts.',
-          source: 'Photographie, texte et schéma du manuel'
+          source: 'Photographie, texte et schéma du manuel d’histoire-géographie 6e, Nathan 2016'
         }
       ],
       questions: [
@@ -285,7 +285,7 @@ window.LittorauxData = (() => {
           fullPage: 'img/page-09.jpg',
           fit: 'cover',
           caption: 'Carte de l’organisation de l’espace littoral mauricien.',
-          source: 'Carte du manuel'
+          source: 'Carte du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'm3',
@@ -296,7 +296,7 @@ window.LittorauxData = (() => {
           fullPage: 'img/page-09.jpg',
           fit: 'cover',
           caption: 'Cet hôtel est situé à Calodyne, sur la côte ouest.',
-          source: 'Photographie'
+          source: 'Photographie du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'm4',
@@ -318,7 +318,7 @@ window.LittorauxData = (() => {
             { value: '643', label: 'hab./km²' },
             { value: '1 M+', label: 'touristes', note: 'en 2015' }
           ],
-          source: 'Chiffres clés du manuel'
+          source: 'Chiffres clés du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'm5',
@@ -338,7 +338,7 @@ window.LittorauxData = (() => {
             { term: 'Érosion côtière (ou littorale)', def: 'Destruction des terres en contact avec la mer par des phénomènes naturels (vagues, courants, vents) et/ou d’origine humaine (construction, aménagements). L’érosion côtière se traduit par un recul du littoral.' },
             { term: 'Tourisme durable', def: 'Tourisme qui respecte et met en valeur les ressources naturelles d’un territoire.' }
           ],
-          source: 'Vocabulaire du manuel'
+          source: 'Vocabulaire du manuel d’histoire-géographie 6e, Nathan 2016'
         },
         {
           id: 'm6',
@@ -349,7 +349,7 @@ window.LittorauxData = (() => {
           fullPage: 'img/page-11.jpg',
           fit: 'cover',
           caption: 'Certains villages côtiers sont l’objet de fortes houles et de raz-de-marée en raison du changement climatique. Pour protéger le littoral, il est nécessaire de reconstituer la mangrove : c’est ce que font les habitants de Grand Sable et Quatre Sœurs.',
-          source: 'Photographie · INFO : la mangrove est une forêt adaptée au milieu marin qui se développe sur les littoraux tropicaux. Elle peut atteindre 8 mètres de hauteur, accueille une faune très riche et protège les littoraux contre les inondations et l’érosion.'
+          source: 'Photographie du manuel d’histoire-géographie 6e, Nathan 2016 · INFO : la mangrove est une forêt adaptée au milieu marin qui se développe sur les littoraux tropicaux. Elle peut atteindre 8 mètres de hauteur, accueille une faune très riche et protège les littoraux contre les inondations et l’érosion.'
         },
         {
           id: 'm7',
