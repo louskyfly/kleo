@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261203a">
+  <link rel="stylesheet" href="styles.css?v=20261203b">
 </head>
 <body>
   <a class="skip-link" href="#contenu">Aller au contenu</a>
@@ -172,7 +172,8 @@
       </section>
 
       <section class="carnet-actions">
-        <button type="button" class="btn btn-primary" data-print>Imprimer / PDF</button>
+        <button type="button" class="btn btn-primary" data-pdf>Télécharger en PDF</button>
+        <button type="button" class="btn btn-ghost" data-print>Imprimer</button>
         <button type="button" class="btn btn-ghost" data-export>Exporter (.json)</button>
         <button type="button" class="btn btn-ghost btn-danger" data-reset>Effacer mes réponses</button>
       </section>
@@ -192,7 +193,8 @@
   <div id="print-view" aria-hidden="true"></div>
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=20261203a"></script>
-  <script src="app.js?v=20261203a"></script>
+  <script src="../../vendor/jspdf.umd.min.js?v=2.5.2"></script>
+  <script src="data.js?v=20261203b"></script>
+  <script src="app.js?v=20261203b"></script>
 </body>
 </html>

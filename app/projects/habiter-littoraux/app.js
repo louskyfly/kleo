@@ -338,6 +338,22 @@
             </div>
           </div>
         </section>
+
+        <section class="finish-section reveal" id="fin-carnet">
+          <div class="finish-copy">
+            <p class="eyebrow">Fin du carnet</p>
+            <h3>Télécharge ton travail en PDF</h3>
+            <p>Écris ton nom et ta classe, puis télécharge ton carnet complet : toutes tes réponses, ton reportage et ton illustration, prêts à être envoyés ou imprimés.</p>
+            <div class="finish-fields">
+              <label class="field"><span>Prénom et nom</span><input type="text" data-answer="eleve-nom" value="${esc(value('eleve-nom'))}" placeholder="Ton prénom et ton nom" aria-label="Prénom et nom" autocomplete="off"></label>
+              <label class="field"><span>Classe</span><input type="text" data-answer="eleve-classe" value="${esc(value('eleve-classe'))}" placeholder="6eC" aria-label="Classe" autocomplete="off"></label>
+            </div>
+          </div>
+          <div class="finish-action">
+            <button type="button" class="btn btn-sun btn-pdf" data-pdf>Télécharger mon travail en PDF <span aria-hidden="true">↓</span></button>
+            <p class="finish-status" id="finish-status"></p>
+          </div>
+        </section>
       </section>`;
   }
 
@@ -369,7 +385,7 @@
   }
 
   function answeredCount() {
-    return Object.keys(state.answers).filter((k) => !k.endsWith('-image') && String(state.answers[k]).trim()).length;
+    return Object.keys(state.answers).filter((k) => !k.endsWith('-image') && !k.startsWith('eleve-') && String(state.answers[k]).trim()).length;
   }
 
   function countPartAnswered(part) {
@@ -399,6 +415,8 @@
     if (label) label.textContent = `${done} / ${total}`;
     const carnetDone = $('#carnet-answered');
     if (carnetDone) carnetDone.textContent = `${done} réponse${done > 1 ? 's' : ''} sur ${total}`;
+    const finish = $('#finish-status');
+    if (finish) finish.textContent = done >= total ? 'Toutes les questions ont une réponse. Bravo !' : `${done} réponse${done > 1 ? 's' : ''} sur ${total} : tu peux télécharger maintenant ou compléter avant.`;
     const carnetBar = $('#carnet-bar');
     if (carnetBar) carnetBar.style.width = `${percent}%`;
     D.parts.forEach((part) => {
@@ -791,6 +809,127 @@
     setTimeout(() => window.print(), 180);
   }
 
+  /* ------------------------------------------------------------
+     Export PDF (jsPDF, polices standard)
+     ------------------------------------------------------------ */
+  function pdfText(value) {
+    return String(value == null ? '' : value)
+      .replace(/[\u2018\u2019\u02BC]/g, "'").replace(/[\u201C\u201D\u201E]/g, '"')
+      .replace(/\u2026/g, '...').replace(/[\u2013\u2014\u2212]/g, '-')
+      .replace(/\u0153/g, 'oe').replace(/\u0152/g, 'OE').replace(/\u2192/g, '->')
+      .replace(/[\u00A0\u202F\u2009]/g, ' ').replace(/\r/g, '')
+      .replace(/[^\n\x20-\x7E\u00A1-\u00FF]/g, '');
+  }
+
+  function pdfFileName() {
+    const who = String(state.answers['eleve-nom'] || '').trim()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return `habiter-les-littoraux${who ? '-' + who.toLowerCase() : ''}.pdf`;
+  }
+
+  function downloadPDF() {
+    const lib = window.jspdf && window.jspdf.jsPDF;
+    if (!lib) { toast('Le PDF n’a pas pu se préparer. Utilise « Imprimer » dans Mon carnet.'); return; }
+    const doc = new lib({ unit: 'mm', format: 'a4' });
+    const W = 210, H = 297, M = 18, CW = W - 2 * M;
+    let y = M;
+    const teal = [14, 124, 134], ink = [16, 43, 45], grey = [110, 126, 120];
+    const ensure = (h) => { if (y + h > H - 16) { doc.addPage(); y = M; } };
+    const para = (text, opts = {}) => {
+      const size = opts.size || 10.5;
+      doc.setFont('helvetica', opts.style || 'normal');
+      doc.setFontSize(size);
+      doc.setTextColor(...(opts.color || ink));
+      const lh = size * 0.42;
+      String(pdfText(text)).split('\n').forEach((raw) => {
+        const lines = raw.trim() ? doc.splitTextToSize(raw, CW - (opts.indent || 0)) : [''];
+        lines.forEach((line) => { ensure(lh); doc.text(line, M + (opts.indent || 0), y + lh * 0.8); y += lh; });
+      });
+      y += opts.after == null ? 1.5 : opts.after;
+    };
+    const answer = (key) => String(state.answers[key] || '').trim();
+    const ans = (text) => text ? para(text, { indent: 4 }) : para('(pas de réponse)', { indent: 4, color: grey, style: 'italic' });
+    const question = (num, text) => { ensure(14); para(`${num}. ${text}`, { style: 'bold', size: 10.5, after: 1 }); };
+    const heading = (text) => {
+      ensure(18); y += 3;
+      para(text, { style: 'bold', size: 14, color: teal, after: 1 });
+      doc.setDrawColor(...teal); doc.setLineWidth(0.4); doc.line(M, y, W - M, y); y += 4;
+    };
+
+    // En-tête
+    para('CLIO - GEOGRAPHIE - 6e - CHAPITRE 13', { size: 8.5, color: grey, style: 'bold', after: 1 });
+    para('Habiter les littoraux', { size: 22, style: 'bold', after: 1 });
+    para('Pourquoi les littoraux sont-ils aussi attractifs ?', { size: 11.5, color: grey, after: 4 });
+    const nom = answer('eleve-nom'), classe = answer('eleve-classe');
+    const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    para(`Nom : ${nom || '........................................'}     Classe : ${classe || '..........'}     Date : ${date}`, { size: 10.5, after: 2 });
+    doc.setDrawColor(...ink); doc.setLineWidth(0.6); doc.line(M, y, W - M, y); y += 4;
+
+    D.parts.forEach((part) => {
+      heading(`${part.kicker}. ${part.title}`);
+      if (part.subtitle) para(part.subtitle, { style: 'italic', color: grey, after: 3 });
+      part.questions.forEach((q) => {
+        question(q.num, q.text);
+        if (q.type === 'list') {
+          if (q.intro) para(q.intro, { indent: 4, style: 'italic', color: grey, after: 0.5 });
+          const lines = [];
+          for (let i = 0; i < q.count; i += 1) { const t = answer(`${q.id}-${i}`); if (t) lines.push(`- ${t}`); }
+          ans(lines.join('\n'));
+        } else if (q.type === 'article') {
+          q.schema.forEach((branch, i) => {
+            para(`${branch.label} (${branch.docs})`, { indent: 4, style: 'bold', size: 9.5, after: 0.3 });
+            ans(answer(`${q.id}-schema-${i}`));
+          });
+          para('Mon reportage', { indent: 4, style: 'bold', size: 9.5, after: 0.3 });
+          ans(answer(q.id));
+          if (state.image) {
+            try {
+              const props = doc.getImageProperties(state.image);
+              let w = Math.min(CW - 8, 120), h = w * props.height / props.width;
+              if (h > 110) { h = 110; w = h * props.width / props.height; }
+              ensure(h + 4);
+              doc.addImage(state.image, 'JPEG', M + 4, y, w, h);
+              y += h + 4;
+            } catch (e) {}
+          }
+        } else if (q.type === 'places') {
+          q.places.forEach((p) => para(`${p.label} : ${answer(p.id) || '(pas de réponse)'}`, { indent: 4 }));
+        } else {
+          ans(answer(q.id));
+        }
+        y += 2;
+      });
+    });
+
+    heading('Mise en perspective : les littoraux dans le monde');
+    D.perspective.questions.forEach((q) => {
+      question(q.num, q.text);
+      if (q.type === 'places') q.places.forEach((p) => para(`${p.label} : ${answer(p.id) || '(pas de réponse)'}`, { indent: 4 }));
+      else ans(answer(q.id));
+      y += 2;
+    });
+    question('', 'Carte à reproduire');
+    para(`Titre : ${answer('carte-titre') || '(pas de titre)'}`, { indent: 4 });
+    para('Légende :', { indent: 4, after: 0.3 });
+    ans(answer('carte-legende'));
+
+    const pages = doc.getNumberOfPages();
+    for (let i = 1; i <= pages; i += 1) {
+      doc.setPage(i);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...grey);
+      doc.text(pdfText(`Habiter les littoraux${nom ? ' - ' + nom : ''}`), M, H - 9);
+      doc.text(`${i} / ${pages}`, W - M, H - 9, { align: 'right' });
+    }
+
+    const name = pdfFileName();
+    try {
+      doc.save(name);
+      toast('Ton carnet PDF est téléchargé.');
+    } catch (e) {
+      try { window.open(doc.output('bloburl'), '_blank'); } catch (err) { toast('Le PDF n’a pas pu être téléchargé.'); }
+    }
+  }
+
   function exportCarnet() {
     const payload = {
       app: 'habiter-littoraux',
@@ -909,6 +1048,7 @@
       if (t.closest('[data-open-carnet]')) { openCarnet(); return; }
       if (t.closest('[data-close-carnet]')) { closeCarnet(); return; }
       if (t.closest('[data-carnet-scrim]')) { closeCarnet(); return; }
+      if (t.closest('[data-pdf]')) { downloadPDF(); return; }
       if (t.closest('[data-print]')) { printCarnet(); return; }
       if (t.closest('[data-export]')) { exportCarnet(); return; }
       if (t.closest('[data-reset]')) { resetCarnet(); return; }
