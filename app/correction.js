@@ -42,33 +42,46 @@ window.KleoCorrection = (() => {
   };
 
   const copyKey = (pid, code, id) => pid + '|' + code + '|' + id;
+  const HIDDEN_KEY = 'clio_hidden_copies';
+  function hiddenMap() {
+    try { const v = JSON.parse(localStorage.getItem(HIDDEN_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+  }
+  function isHidden(key) { return !!hiddenMap()[key]; }
+  function hideKeys(keys) {
+    const h = hiddenMap();
+    keys.forEach((k) => { h[k] = Date.now(); });
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(h)); } catch (e) {}
+  }
 
   async function deleteAllCopies() {
-    const projects = withCopies();
-    for (const project of projects) {
+    const keys = [];
+    let denied = 0;
+    for (const project of withCopies()) {
       const codes = new Set(Object.keys(st.sessions[project.id] || {}));
       try {
         const index = (await getJson(project.copies.root + '/index')) || {};
         Object.keys(index).forEach((c) => codes.add(c));
       } catch (e) {}
       for (const code of codes) {
-        await putJson(project.copies.root + '/sessions/' + code + '/copies', null);
-        await putJson(project.copies.root + '/sessions/' + code + '/grades', null);
+        const copies = st.sessions[project.id]?.[code]?.copies || {};
+        Object.keys(copies).forEach((id) => keys.push(copyKey(project.id, code, id)));
+        try {
+          await delJson(project.copies.root + '/sessions/' + code + '/copies');
+          try { await delJson(project.copies.root + '/sessions/' + code + '/grades'); } catch (e) {}
+        } catch (e) {
+          if (String(e.message).indexOf('401') >= 0) denied += 1;
+          else throw e;
+        }
       }
-      st.sessions[project.id] = {};
     }
-    st.copyId = null;
-    st.pid = null;
-    st.code = null;
-    st.localGrades = {};
-    st.saving = {};
+    return { keys, denied };
   }
 
   async function deleteCopy(pid, code, id) {
     const project = projectById(pid);
     if (!project || !project.copies) throw new Error('projet');
-    await putJson(project.copies.root + '/sessions/' + code + '/copies/' + id, null);
-    await putJson(project.copies.root + '/sessions/' + code + '/grades/' + id, null);
+    await delJson(project.copies.root + '/sessions/' + code + '/copies/' + id);
+    try { await delJson(project.copies.root + '/sessions/' + code + '/grades/' + id); } catch (e) {}
     const sess = st.sessions[pid]?.[code];
     if (sess) { if (sess.copies) delete sess.copies[id]; if (sess.grades) delete sess.grades[id]; }
     const k = copyKey(pid, code, id);
@@ -93,6 +106,11 @@ window.KleoCorrection = (() => {
     const r = await fetch(DB + '/' + path + '.json', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value)
     });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+  async function delJson(path) {
+    const r = await fetch(DB + '/' + path + '.json', { method: 'DELETE' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   }
@@ -461,7 +479,7 @@ window.KleoCorrection = (() => {
   function copiesOf(pid, code) {
     const kit = st.kits[pid];
     const raw = st.sessions[pid]?.[code]?.copies || {};
-    return Object.entries(raw).map(([id, payload]) => {
+    return Object.entries(raw).filter(([id]) => !isHidden(copyKey(pid, code, id))).map(([id, payload]) => {
       let sub = null;
       try { sub = kit ? kit.expand(payload) : null; } catch (e) { sub = null; }
       const at = payload?.at || payload?.submittedAt;
@@ -577,6 +595,9 @@ window.KleoCorrection = (() => {
     const grades = shownGrades(project.id, st.code, copy.id);
     const pending = pendingSections(project.id, st.code, copy.id);
     mount.innerHTML = kit.render({ copy, sub: copy.sub, grades, kit, code: st.code, pending });
+    mount.insertAdjacentHTML('beforeend', `<div class="corr-common-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="corr-delete" data-project="${esc(project.id)}" data-code="${esc(st.code)}" data-copy="${esc(copy.id)}" style="color:#b44"><svg class="ico"><use href="#i-close"/></svg>Supprimer la copie</button>
+    </div>`);
     updateTotals();
     if (keepScroll) window.scrollTo({ top: y });
   }
@@ -662,8 +683,7 @@ window.KleoCorrection = (() => {
           <h2>${esc(copy.names)}</h2>
           <p class="meta">${esc(sub.group.className || 'Classe non renseignée')} · envoyée le ${esc(fmtDate(copy.at, true))}</p>
         </div>
-        <div class="corr-total"><div class="corr-total-score"><strong data-total>0</strong><span>/ ${pts(max)}</span></div><p class="corr-total-names">${esc(copy.names)}</p><small class="corr-save" data-save-state></small>
-          <button class="btn btn-ghost btn-sm" id="corr-delete" data-project="${esc(pid)}" data-code="${esc(code)}" data-copy="${esc(copyId)}" style="margin-left:auto;color:#b44">Supprimer la copie</button></div>
+        <div class="corr-total"><div class="corr-total-score"><strong data-total>0</strong><span>/ ${pts(max)}</span></div><p class="corr-total-names">${esc(copy.names)}</p><small class="corr-save" data-save-state></small></div>
       </header>
 
       <section class="panel corr-sec">
@@ -979,7 +999,20 @@ window.KleoCorrection = (() => {
         if (!confirm('Supprimer TOUTES les copies de TOUTES les activités ? Les notes seront aussi effacées. Cette action est définitive.')) return;
         delAll.disabled = true;
         deleteAllCopies().then(
-          () => { delAll.disabled = false; renderList(); renderView(); toast('Toutes les copies ont été supprimées.'); },
+          (res) => {
+            delAll.disabled = false;
+            renderList();
+            renderView();
+            if (!res.denied) { toast('Toutes les copies ont été supprimées.'); return; }
+            if (confirm('La base de données refuse la suppression définitive (règles Firebase). Masquer toutes les copies sur cet appareil ?')) {
+              hideKeys(res.keys);
+              renderList();
+              renderView();
+              toast('Copies masquées sur cet appareil.');
+            } else {
+              toast('Suppression refusée par la base de données.');
+            }
+          },
           () => { delAll.disabled = false; toast('Suppression impossible. Vérifie la connexion.'); }
         );
         return;
@@ -998,10 +1031,22 @@ window.KleoCorrection = (() => {
           renderList();
           renderView();
           toast('Copie supprimée.');
-        }, () => {
+        }, (err) => {
           del.disabled = false;
           del.textContent = 'Supprimer la copie';
-          toast('Suppression impossible. Vérifie la connexion.');
+          if (String(err && err.message).indexOf('401') >= 0) {
+            if (confirm('La base de données refuse la suppression définitive (règles Firebase). Masquer cette copie sur cet appareil ?')) {
+              hideKeys([copyKey(pid, code, id)]);
+              st.copyId = null;
+              renderList();
+              renderView();
+              toast('Copie masquée sur cet appareil.');
+            } else {
+              toast('Suppression refusée par la base de données.');
+            }
+          } else {
+            toast('Suppression impossible. Vérifie la connexion.');
+          }
         });
         return;
       }
