@@ -220,3 +220,5 @@ tr.is-bad .corr-mark, .corr-chip.is-bad .corr-mark { color: var(--bad); }
 .bar-all { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; }
 .bar-all .bar-input { width: 64px; }
 [data-bar-grand].is-off { color: #c0392b; }
+
+.corr-common-actions { display: flex; justify-content: flex-end; gap: 8px; margin: 14px 0 40px; }
