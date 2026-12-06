@@ -27,12 +27,12 @@
   };
 
   const spots = {
-    1: { x: 82, y: 61 },
-    2: { x: 65, y: 74 },
-    3: { x: 38, y: 56 },
-    4: { x: 51, y: 46 },
-    5: { x: 15, y: 64 },
-    6: { x: 37, y: 80 }
+    1: { x: 86.7, y: 52.0 },
+    2: { x: 46.2, y: 54.1 },
+    3: { x: 20.4, y: 57.2 },
+    4: { x: 51.0, y: 22.5 },
+    5: { x: 26.4, y: 13.0 },
+    6: { x: 31.0, y: 77.0 }
   };
 
   /* ------------------------------------------------------------
@@ -84,24 +84,24 @@
     const mosaic = $('#hero-mosaic');
     if (!mosaic) return;
     mosaic.innerHTML = D.sites.map((site, i) => `
-      <button type="button" class="mosaic-tile tile-${i}" data-open-site="${i}" aria-label="Agrandir : ${esc(site.label)}">
+      <div class="mosaic-tile tile-${i}" aria-label="${esc(site.label)}">
         <img src="${esc(site.image)}" alt="${esc(site.label)}" ${i === 0 ? '' : 'loading="lazy"'}>
         <span class="mosaic-caption"><strong>${esc(site.label)}</strong><small>${esc(site.place)}</small></span>
-      </button>`).join('');
+      </div>`).join('');
   }
 
   function renderSites() {
     const mount = $('#site-grid');
     if (!mount) return;
     mount.innerHTML = D.sites.map((site, i) => `
-      <button type="button" class="site-card reveal" data-open-site="${i}">
-        <span class="site-image"><img src="${esc(site.image)}" alt="${esc(site.label)}" loading="lazy"><span class="site-zoom">Agrandir</span></span>
+      <div class="site-card reveal">
+        <span class="site-image"><img src="${esc(site.image)}" alt="${esc(site.label)}" loading="lazy"></span>
         <span class="site-body">
           <span class="site-place">${esc(site.place)}</span>
           <strong>${esc(site.label)}</strong>
           <span class="site-note">${esc(site.note)}</span>
         </span>
-      </button>`).join('');
+      </div>`).join('');
   }
 
   function renderCancun() {
@@ -133,12 +133,34 @@
     return state.answers[key] == null ? '' : String(state.answers[key]);
   }
 
+
+  function relatedGlossary(text) {
+    const t = (text || '').toLowerCase();
+    const map = [
+      { key: ['conflit', 'usage'], term: "Conflit d'usage" },
+      { key: ['terminal'], term: 'Terminal' },
+      { key: ['érosion', 'erosion', 'recul du littoral'], term: 'Érosion côtière (ou littorale)' },
+      { key: ['tourisme durable', 'durable'], term: 'Tourisme durable' },
+      { key: ['changement climatique', 'climatique', 'niveau de la mer'], term: 'Changement ou réchauffement climatique' },
+      { key: ['mangrove'], term: 'Mangrove' },
+      { key: ['conteneur'], term: 'Conteneur' },
+      { key: ['industrialo-portuaire', 'zip', 'portuaire'], term: 'Littoral industrialo-portuaire' },
+    ];
+    const out = [];
+    for (const item of map) {
+      if (item.key.some(k => t.includes(k.toLowerCase()))) {
+        const g = D.glossary.find(x => x.term.toLowerCase().includes(item.term.toLowerCase().slice(0, 8)));
+        if (g && !out.find(o => o.term === g.term)) out.push(g);
+      }
+    }
+    return out.slice(0, 3);
+  }
   function docChips(part, q) {
-    if (!q.docs) return '';
+    if (!q.docs || !part || !part.docs) return '';
     const chips = q.docs.map((id) => part.docs.find((d) => d.id === id)).filter(Boolean)
       .filter((doc) => /^\d+$/.test(String(doc.num)))
-      .map((doc) => `<button type="button" class="doc-chip" data-open-doc="${esc(doc.id)}"><span>Doc ${esc(doc.num)}</span>${esc(doc.title)}</button>`);
-    return chips.length ? `<div class="doc-chips">${chips.join('')}</div>` : '';
+      .map((doc) => `<button type="button" class="doc-chip" data-open-doc="${esc(doc.id)}"><span class="doc-chip-icon" aria-hidden="true">👆</span><span class="doc-chip-label">Doc ${esc(doc.num)}</span><span class="doc-chip-title">${esc(doc.title)}</span></button>`);
+    return chips.length ? `<div class="doc-chips" aria-label="Documents à ouvrir"><span class="doc-chips-hint" aria-hidden="true">Cliquer pour ouvrir :</span>${chips.join('')}</div>` : '';
   }
 
   function answerHTML(q) {
@@ -192,12 +214,15 @@
   }
 
   function questionHTML(q, part) {
+    const docText = (q.docs && part) ? q.docs.map(id => { const d = part.docs.find(x => x.id === id); return d ? `${d.title} ${(d.terms || []).map(t => t.term).join(' ')} ${d.text || ''}` : ''; }).join(' ') : '';
+    const gloss = relatedGlossary(q.text + ' ' + docText).map(g => `<div class="q-glossary-item"><strong>${esc(g.term)}</strong><span>${esc(g.def)}</span></div>`).join('');
+    const glossBlock = gloss ? `<div class="q-glossary"><div class="q-glossary-title">📘 Lexique utile</div><div class="q-glossary-items">${gloss}</div></div>` : '';
     return `<article class="q-card" id="q-${esc(q.id)}">
       <div class="q-head">
         <span class="q-num">${esc(q.num)}</span>
         <div class="q-copy"><h3>${esc(q.text)}</h3>${docChips(part, q)}</div>
       </div>
-      <div class="q-answer">${answerHTML(q)}</div>
+      <div class="q-answer">${answerHTML(q)}${glossBlock}</div>
     </article>`;
   }
 
@@ -244,10 +269,30 @@
     </button>`;
   }
 
+  function chapterCarouselHTML(currentId) {
+    const items = [
+      { id: 'part-port', num: '1', label: 'Port de Busan', sub: 'Étude de cas' },
+      { id: 'part-tourisme', num: '2', label: 'Île Maurice', sub: 'Étude de cas' },
+      { id: 'part-monde', num: '3', label: 'Le monde', sub: 'Mise en perspective' },
+    ];
+    return `
+      <div class="chapter-carousel" aria-label="Choisir un chapitre">
+        <p class="chapter-carousel-label"><span class="carousel-hand" aria-hidden="true">👆</span> Aller à l'espace</p>
+        <div class="chapter-carousel-track">
+          ${items.map(it => `
+            <a class="chapter-pill${it.id === currentId ? ' is-current' : ''}" href="#${it.id}" data-jump="${it.id}">
+              <span class="chapter-pill-num">${it.num}</span>
+              <span class="chapter-pill-text"><strong>${it.label}</strong><small>${it.sub}</small></span>
+            </a>`).join('')}
+        </div>
+      </div>`;
+  }
+
   function renderParts() {
     const mount = $('#parts');
     if (!mount) return;
-    mount.innerHTML = D.parts.map((part) => `
+    mount.innerHTML = D.parts.map((part, idx) => `
+      ${idx > 0 ? chapterCarouselHTML(`part-${part.id}`) : ''}
       <section class="part part-${esc(part.color)}" id="part-${esc(part.id)}" data-spy>
         <header class="part-head reveal">
           <span class="part-kicker part-${esc(part.color)}">${esc(part.kicker)}</span>
@@ -259,12 +304,12 @@
           <header class="doc-library-head">
             <p class="eyebrow">Documents</p>
             <h3>Lis les documents avant de répondre.</h3>
-            <p>Les textes sont retapés pour être lisibles. Les cartes et les photographies s’ouvrent en grand et se zooment.</p>
+            <p>Les textes sont retapés pour être lisibles. Les cartes et les photographies s'ouvrent en grand et se zooment.</p>
           </header>
           ${(part.docGroups || []).map((group) => docStripHTML(part, group)).join('')}
           <details class="doc-sources">
             <summary>Sources des documents</summary>
-            <ul>${part.docs.map((doc) => `<li><strong>${esc(doc.title)}</strong> — ${esc(doc.source || 'Manuel d’histoire-géographie 6e, Nathan 2016')}</li>`).join('')}</ul>
+            <ul>${part.docs.map((doc) => `<li><strong>${esc(doc.title)}</strong> — ${esc(doc.source || "Manuel d'histoire-géographie 6e, Nathan 2016")}</li>`).join('')}</ul>
           </details>
         </div>
         <div class="questions-head">
@@ -274,9 +319,8 @@
         <div class="question-stack">
           ${part.questions.map((q) => questionHTML(q, part)).join('')}
         </div>
-      </section>`).join('');
+      </section>`).join('') + chapterCarouselHTML('part-monde');
   }
-
   /* ------------------------------------------------------------
      Rendu : mise en perspective
      ------------------------------------------------------------ */
@@ -304,44 +348,57 @@
           </aside>
         </div>
         <div class="question-stack">
-          ${p.questions.map((q) => `<article class="q-card reveal" id="q-${esc(q.id)}">
-            <div class="q-head"><span class="q-num">${esc(q.num)}</span><div class="q-copy"><h3>${esc(q.text)}</h3></div></div>
-            <div class="q-answer">${answerHTML(q)}</div>
-          </article>`).join('')}
+          ${p.questions.map((q) => questionHTML(q, null)).join('')}
         </div>
 
-        <section class="map-task reveal">
+                <section class="map-task reveal">
           <div class="map-task-copy">
-            <p class="eyebrow">Carte à reproduire</p>
-            <h3>À toi de dessiner les littoraux du monde</h3>
-            <p>Reproduis la carte, donne-lui un titre et complète la légende. Tu peux imprimer la carte vierge ou la télécharger.</p>
-            <div class="map-task-fields">
-              <label class="field"><span>Titre</span><input type="text" data-answer="carte-titre" value="${esc(value('carte-titre'))}" placeholder="Titre de la carte…" aria-label="Titre de la carte" autocomplete="off"></label>
-              <label class="field"><span>Légende</span><textarea data-answer="carte-legende" rows="4" placeholder="Écris ici les figurés et leur signification…" aria-label="Légende de la carte" autocomplete="off">${esc(value('carte-legende'))}</textarea></label>
+            <p class="eyebrow">Carte interactive</p>
+            <h3>Les littoraux dans le monde</h3>
+            <p>Observe la carte. Clique sur un élément de la légende pour le faire apparaître en couleur sur la carte. Sur ton cahier, tu pourras reproduire la carte et la légende.</p>
+            <div class="map-layer-controls" id="map-layer-controls">
+              <button type="button" class="map-layer-btn is-on" data-map-layer="tourisme">
+                <span class="layer-swatch swatch-red"></span>
+                <span><strong>Principaux littoraux touristiques</strong><small>Zones en rouge sur la carte</small></span>
+              </button>
+              <button type="button" class="map-layer-btn is-on" data-map-layer="ports">
+                <span class="layer-swatch swatch-blue"></span>
+                <span><strong>15 premiers ports de marchandises</strong><small>Grands ports mondiaux</small></span>
+              </button>
+              <button type="button" class="map-layer-btn is-on" data-map-layer="zip">
+                <span class="layer-swatch swatch-yellow"></span>
+                <span><strong>Principaux littoraux industrialo-portuaires</strong><small>ZIP (zones industrialo-portuaires)</small></span>
+              </button>
+              <button type="button" class="map-layer-btn" data-map-layer="all">
+                <span class="layer-swatch swatch-all"></span>
+                <span><strong>Tout afficher</strong><small>Voir l'ensemble des informations</small></span>
+              </button>
             </div>
-            <div class="map-task-actions">
-              <a class="btn btn-small btn-ghost" href="${esc(p.blankMap)}" download="carte-littoraux-vierge.jpg">Télécharger la carte vierge</a>
-              <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.blankMap)}" data-full-page="img/page-14.jpg" data-image-title="Carte à reproduire" data-image-caption="Carte vierge à imprimer et à compléter.">Voir la carte</button>
-              <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.correctedMap)}" data-full-page="img/page-15.jpg" data-image-title="Carte complétée — modèle" data-image-caption="Un exemple de carte complétée pour vérifier ton travail.">Voir un modèle</button>
-            </div>
-            <p class="map-task-source">Source : manuel d’histoire-géographie 6e, Nathan 2016.</p>
+            <p class="map-task-source">Source : manuel d'histoire-géographie 6e, Nathan 2016.</p>
           </div>
-          <button type="button" class="map-task-image" data-open-image="${esc(p.blankMap)}" data-full-page="img/page-14.jpg" data-image-title="Carte à reproduire" data-image-caption="Carte vierge à imprimer et à compléter." aria-label="Voir la carte vierge">
-            <img src="${esc(p.blankMap)}" alt="Carte vierge des littoraux dans le monde" loading="lazy">
-          </button>
+          <div class="map-task-image map-interactive" id="map-interactive">
+            <div class="map-stage">
+              <img src="${esc(p.correctedMap || p.map)}" alt="Carte des littoraux dans le monde" class="map-base" loading="lazy">
+              <img src="img/layer-tourisme.png" alt="" class="map-overlay layer-tourisme is-visible" data-layer="tourisme" aria-hidden="true">
+              <img src="img/layer-ports.png" alt="" class="map-overlay layer-ports is-visible" data-layer="ports" aria-hidden="true">
+              <img src="img/layer-zip.png" alt="" class="map-overlay layer-zip is-visible" data-layer="zip" aria-hidden="true">
+              <div class="map-overlay-note" id="map-overlay-note">Clique sur une catégorie à droite pour la mettre en évidence.</div>
+            </div>
+            <button type="button" class="image-zoom map-zoom-btn" data-open-image="${esc(p.correctedMap || p.map)}" data-image-title="Les littoraux dans le monde" data-image-caption="Carte interactive des littoraux.">Agrandir la carte</button>
+          </div>
         </section>
 
-        <section class="mindmap-section reveal">
+                <section class="mindmap-section reveal">
           <header class="mindmap-head">
-            <div><p class="eyebrow">L’essentiel</p><h3>Les littoraux dans le monde</h3></div>
-            <button type="button" class="btn btn-small btn-ghost" data-open-image="${esc(p.mindMap)}" data-full-page="img/page-16.jpg" data-image-title="Carte mentale — Les littoraux dans le monde" data-image-caption="La carte mentale du manuel.">Voir la carte mentale du manuel</button>
+            <div><p class="eyebrow">L'essentiel</p><h3>Les littoraux dans le monde</h3></div>
           </header>
-          <div class="mindmap">
-            <div class="mindmap-center">${esc(D.mindMap.center)}</div>
-            <div class="mindmap-branches">
-              ${D.mindMap.branches.map((b) => `<article class="mindmap-branch"><h4>${esc(b.title)}</h4><ul>${b.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></article>`).join('')}
-            </div>
-          </div>
+          <figure class="mindmap-figure">
+            <button type="button" class="image-button mindmap-image-btn" data-open-image="${esc(p.mindMap)}" data-full-page="img/page-16.jpg" data-image-title="Carte mentale — Les littoraux dans le monde" data-image-caption="La carte mentale du manuel.">
+              <img src="${esc(p.mindMap)}" alt="Carte mentale : Les littoraux dans le monde" loading="lazy">
+              <span class="image-zoom">Agrandir la carte mentale</span>
+            </button>
+            <figcaption>Source : manuel d'histoire-géographie 6e, Nathan 2016.</figcaption>
+          </figure>
         </section>
 
         <section class="finish-section reveal" id="fin-carnet">
@@ -366,6 +423,16 @@
     const mount = $('#glossary-list');
     if (!mount) return;
     mount.innerHTML = D.glossary.map((g) => `<details class="gloss-item"><summary>${esc(g.term)}</summary><p>${esc(g.def)}</p></details>`).join('');
+  }
+
+  function renderToolbox() {
+    const mount = $('#toolbox-grid');
+    if (!mount) return;
+    mount.innerHTML = D.glossary.map((g) => `
+      <article class="toolbox-card">
+        <h3>${esc(g.term)}</h3>
+        <p>${esc(g.def)}</p>
+      </article>`).join('');
   }
 
   /* ------------------------------------------------------------
@@ -659,14 +726,12 @@
         img.hidden = false;
         img.src = src;
         img.alt = item.title || 'Document';
-        img.style.width = `${state.zoom * 100}%`;
+        const contain = (item.fit === 'contain') && state.zoom === 1 && !state.fullPage;
+        img.classList.toggle('is-contain', contain);
+        img.style.width = contain ? 'auto' : `${state.zoom * 100}%`;
       }
       if (reader) { reader.hidden = true; reader.innerHTML = ''; }
       stage?.classList.remove('is-reader');
-      if (download) {
-        download.href = src;
-        download.download = (item.title || 'document').replace(/[^\w\-]+/g, '-').toLowerCase() + '.jpg';
-      }
       if (open) open.href = src;
     } else {
       if (img) { img.hidden = true; img.removeAttribute('src'); }
@@ -996,9 +1061,78 @@
     toastTimer = setTimeout(() => el.classList.remove('is-on'), 3200);
   }
 
+  function scrollToId(id) {
+    const target = document.getElementById(id);
+    if (!target) return;
+    const top = target.getBoundingClientRect().top + window.scrollY - 16;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
+
+  function setupFloatingButtons() {
+    const back = $('#fab-back');
+    const top = $('#fab-top');
+    const exp = $('#btn-exp-mode');
+    if (back) back.addEventListener('click', () => {
+      if (window.history.length > 1) { window.history.back(); return; }
+      window.location.href = '../../eleves/#/6e';
+    });
+    if (top) top.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    const onScroll = () => { if (top) top.classList.toggle('is-visible', window.scrollY > 500); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    if (exp) exp.addEventListener('click', async () => {
+      const on = !document.body.classList.contains('experience-mode');
+      document.body.classList.toggle('experience-mode', on);
+      exp.textContent = on ? 'Quitter le mode expérience' : 'Mode expérience';
+      try {
+        if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else if (!on && document.fullscreenElement) await document.exitFullscreen();
+      } catch (e) {
+        // plein écran refusé : le bandeau reste masqué quand même
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      const on = !!document.fullscreenElement;
+      document.body.classList.toggle('experience-mode', on);
+      if (exp) exp.textContent = on ? 'Quitter le mode expérience' : 'Mode expérience';
+    });
+  }
+
+    function setupMapLayers() {
+    const buttons = $$('[data-map-layer]');
+    if (!buttons.length) return;
+    const overlays = $$('.map-overlay[data-layer]');
+    const note = $('#map-overlay-note');
+    const labels = {
+      tourisme: 'Principaux littoraux touristiques : les zones rouges de la carte s’affichent.',
+      ports: '15 premiers ports de marchandises : les noms et repères verts s’affichent.',
+      zip: 'Principaux littoraux industrialo-portuaires : les zigzags bleus s’affichent.',
+      all: 'Toutes les catégories sont affichées sur la carte.'
+    };
+    function apply(active) {
+      buttons.forEach(b => b.classList.toggle('is-on', active === 'all' ? b.dataset.mapLayer !== 'all' : b.dataset.mapLayer === active));
+      const allBtn = buttons.find(b => b.dataset.mapLayer === 'all');
+      if (allBtn) allBtn.classList.toggle('is-on', active === 'all');
+      overlays.forEach(o => {
+        const show = active === 'all' || o.dataset.layer === active;
+        o.classList.toggle('is-visible', show);
+      });
+      document.querySelectorAll('.map-stage').forEach(st => st.classList.toggle('is-filtered', active !== 'all'));
+      if (note) note.textContent = labels[active] || labels.all;
+    }
+    buttons.forEach(btn => btn.addEventListener('click', () => apply(btn.dataset.mapLayer)));
+    apply('all');
+  }
+
   function bindUI() {
     document.addEventListener('click', (event) => {
       const t = event.target;
+      const jump = t.closest('[data-jump]');
+      if (jump) {
+        event.preventDefault();
+        scrollToId(jump.dataset.jump);
+        return;
+      }
 
       if (t.closest('[data-start]')) {
         const target = document.getElementById('part-port');
@@ -1086,6 +1220,12 @@
       if (event.key === '-') { event.preventDefault(); setZoom(state.zoom - 0.25); }
     });
 
+    document.addEventListener('contextmenu', (event) => {
+      if (event.target.closest('#doc-image, .doc-stage img, .map-base, .map-svg-overlay, .map-stage')) {
+        event.preventDefault();
+      }
+    });
+
     const stage = $('#doc-stage');
     if (stage) {
       stage.addEventListener('wheel', (event) => {
@@ -1142,11 +1282,14 @@
     renderHero();
     renderSites();
     renderCancun();
+    renderToolbox();
     renderParts();
     renderPerspective();
     renderGlossary();
     bindAnswers();
     bindUI();
+    setupFloatingButtons();
+    setupMapLayers();
     restoreAnswers();
     if (resetRequested) {
       state.answers = {};

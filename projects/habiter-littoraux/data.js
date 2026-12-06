@@ -347,7 +347,7 @@ window.LittorauxData = (() => {
           kind: 'image',
           image: 'img/maurice-doc6.jpg',
           fullPage: 'img/page-11.jpg',
-          fit: 'cover',
+          fit: 'contain',
           caption: 'Certains villages côtiers sont l’objet de fortes houles et de raz-de-marée en raison du changement climatique. Pour protéger le littoral, il est nécessaire de reconstituer la mangrove : c’est ce que font les habitants de Grand Sable et Quatre Sœurs.',
           source: 'Photographie du manuel d’histoire-géographie 6e, Nathan 2016 · INFO : la mangrove est une forêt adaptée au milieu marin qui se développe sur les littoraux tropicaux. Elle peut atteindre 8 mètres de hauteur, accueille une faune très riche et protège les littoraux contre les inondations et l’érosion.'
         },
