@@ -43,6 +43,27 @@ window.KleoCorrection = (() => {
 
   const copyKey = (pid, code, id) => pid + '|' + code + '|' + id;
 
+  async function deleteAllCopies() {
+    const projects = withCopies();
+    for (const project of projects) {
+      const codes = new Set(Object.keys(st.sessions[project.id] || {}));
+      try {
+        const index = (await getJson(project.copies.root + '/index')) || {};
+        Object.keys(index).forEach((c) => codes.add(c));
+      } catch (e) {}
+      for (const code of codes) {
+        await putJson(project.copies.root + '/sessions/' + code + '/copies', null);
+        await putJson(project.copies.root + '/sessions/' + code + '/grades', null);
+      }
+      st.sessions[project.id] = {};
+    }
+    st.copyId = null;
+    st.pid = null;
+    st.code = null;
+    st.localGrades = {};
+    st.saving = {};
+  }
+
   async function deleteCopy(pid, code, id) {
     const project = projectById(pid);
     if (!project || !project.copies) throw new Error('projet');
@@ -953,6 +974,16 @@ window.KleoCorrection = (() => {
       }
       if (t.closest('#corr-zoom')) { $('#corr-zoom').hidden = true; return; }
       if (t.closest('#corr-refresh')) { refresh(); return; }
+      const delAll = t.closest('#corr-delete-all');
+      if (delAll) {
+        if (!confirm('Supprimer TOUTES les copies de TOUTES les activités ? Les notes seront aussi effacées. Cette action est définitive.')) return;
+        delAll.disabled = true;
+        deleteAllCopies().then(
+          () => { delAll.disabled = false; renderList(); renderView(); toast('Toutes les copies ont été supprimées.'); },
+          () => { delAll.disabled = false; toast('Suppression impossible. Vérifie la connexion.'); }
+        );
+        return;
+      }
       const del = t.closest('#corr-delete');
       if (del) {
         const pid = del.dataset.project || '';
