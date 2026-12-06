@@ -25,6 +25,7 @@
     { id: '3e', label: '3e' }
   ];
   const subjectFilters = { histoire: 'all', geo: 'all' };
+  const PROJECT_URL_VERSION = '20261206b';
   const SESSIONS_DB = 'https://sync-3626f-default-rtdb.europe-west1.firebasedatabase.app/enquete-regimes-totalitaires/sessions';
   const SESSION_KEY = 'clio_enquete_sessions';
   const SESSION_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -51,8 +52,19 @@
     return chars.slice(0, 4).join('') + '-' + chars.slice(4).join('');
   }
 
+  function projectUrlFor(project, extra) {
+    try {
+      const url = new URL(project.url, location.href);
+      url.searchParams.set('v', PROJECT_URL_VERSION);
+      Object.entries(extra || {}).forEach(([key, value]) => url.searchParams.set(key, value));
+      return url.toString();
+    } catch (e) {
+      return project.url;
+    }
+  }
+
   function studentSessionLink(project, code) {
-    return project.url + '?classe=' + encodeURIComponent(code);
+    return projectUrlFor(project, { classe: code });
   }
 
   async function createSessionCode(project) {
@@ -78,7 +90,15 @@
 
   function absoluteUrl(url) {
     if (!url) return '';
-    try { return new URL(url, location.href).href; } catch (e) { return url; }
+    try {
+      const parsed = new URL(url, location.href);
+      if (/^https?:\/\//i.test(String(url)) && !parsed.searchParams.has('v')) {
+        parsed.searchParams.set('v', PROJECT_URL_VERSION);
+      }
+      return parsed.href;
+    } catch (e) {
+      return url;
+    }
   }
 
   function studentLevelUrl(level) {
@@ -333,12 +353,12 @@
       }
       const editingThis = editTextsFor === p.id;
       return `<article class="project-card project-card-link${editingThis ? ' is-editing-card' : ''}">
-        <a class="project-cover" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Ouvrir ${esc(p.title)}">${coverInner}</a>
+        <a class="project-cover" href="${esc(projectUrlFor(p))}" target="_blank" rel="noopener" aria-label="Ouvrir ${esc(p.title)}">${coverInner}</a>
         <button type="button" class="card-edit${editingThis ? ' is-on' : ''}" data-edit-project="${esc(p.id)}" aria-label="${editingThis ? 'Terminer la modification' : 'Modifier les textes de l’activité'}" title="${editingThis ? 'Terminer' : 'Modifier les textes de l’activité'}"><svg class="ico"><use href="#${editingThis ? 'i-check' : 'i-pen'}"/></svg></button>
         <div class="project-body">
           ${body}
           <div class="project-actions">
-            <a class="btn btn-primary btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Ouvrir l’expérience<svg class="ico"><use href="#i-arrow-right"/></svg></a>
+            <a class="btn btn-primary btn-sm" href="${esc(projectUrlFor(p))}" target="_blank" rel="noopener">Ouvrir l’expérience<svg class="ico"><use href="#i-arrow-right"/></svg></a>
           </div>
         </div>
       </article>`;
