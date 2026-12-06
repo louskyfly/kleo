@@ -63,6 +63,57 @@
     }
   }
 
+  function appBase() {
+    const base = (window.KleoLive && window.KleoLive.APP_URL) || location.href;
+    return String(base).split('#')[0].replace(/\?.*$/, '');
+  }
+
+  /* Lien élève : passe par Clio pour que la fermeture bloque aussi le lien. */
+  function studentProjectLink(project) {
+    return appBase() + '#/ouvrir/' + encodeURIComponent(project.id);
+  }
+
+  function studentProjectSessionLink(project, code) {
+    return appBase() + '?classe=' + encodeURIComponent(code) + '#/ouvrir/' + encodeURIComponent(project.id);
+  }
+
+  function projectAccessLink(project) {
+    return teacherAuthed() ? projectUrlFor(project) : studentProjectLink(project);
+  }
+
+  function projectSessionCode(project) {
+    let fromUrl = '';
+    try { fromUrl = new URLSearchParams(location.search).get('classe') || ''; } catch (e) {}
+    return fromUrl || sessionCodes()[project.id] || '';
+  }
+
+  function openStudentProject(id, attempt = 0) {
+    const project = (D.PROJECTS || []).find((p) => p.id === id);
+    if (!project) { showScreen('library'); return; }
+    const code = projectSessionCode(project);
+    const target = projectUrlFor(project, code ? { classe: code } : {});
+    if (teacherAuthed()) { location.href = target; return; }
+    if (!projectIsOpen(project.id)) {
+      if (window.KleoLive) KleoLive.showClosed('Expérience fermée', 'Le professeur a fermé cette expérience. Reviens quand elle sera rouverte.');
+      return;
+    }
+    const g = window.KleoLive ? KleoLive.gateState() : { known: true, open: true };
+    if (g.known && !g.open) {
+      if (window.KleoLive) KleoLive.showClosed('Séance fermée', "L'accès de la classe est fermé pour le moment.");
+      return;
+    }
+    if (!g.known) {
+      if (attempt >= 4) {
+        if (window.KleoLive) KleoLive.showClosed('Connexion impossible', 'Vérifie le réseau puis réessaie.');
+        return;
+      }
+      showScreen('library');
+      setTimeout(() => openStudentProject(id, attempt + 1), 1400);
+      return;
+    }
+    location.href = target;
+  }
+
   function studentSessionLink(project, code) {
     return projectUrlFor(project, { classe: code });
   }
@@ -321,6 +372,20 @@
     </article>`;
   }
 
+  function toolButtons(project) {
+    const list = Array.isArray(project.tools) ? project.tools : [];
+    if (!list.length) return '';
+    return '<div class="project-tools">' + list.map((tool) => {
+      if (tool === 'journal') {
+        return `<a class="btn btn-ghost btn-sm tool-link" href="#/journal/${esc(project.id)}"><svg class="ico"><use href="#i-news"/></svg>Créer un journal</a>`;
+      }
+      if (tool === 'carte') {
+        return `<a class="btn btn-ghost btn-sm tool-link" href="#/carte/${esc(project.id)}"><svg class="ico"><use href="#i-map"/></svg>Créer une carte</a>`;
+      }
+      return '';
+    }).join('') + '</div>';
+  }
+
   function projectCard(rawProject) {
     const p = LIBRARY_ONLY ? projectView(rawProject) : rawProject;
     const subject = (D.SUBJECTS[p.subject] || D.SUBJECTS.histoire).label;
@@ -345,6 +410,7 @@
           <button type="button" class="card-edit${editingClosed ? ' is-on' : ''}" data-edit-project="${esc(p.id)}" aria-label="Modifier les textes de l’activité" title="Modifier les textes de l’activité"><svg class="ico"><use href="#${editingClosed ? 'i-check' : 'i-pen'}"/></svg></button>
           <div class="project-body">
             ${body}
+            ${toolButtons(p)}
             <div class="project-actions">
               <span class="badge is-closed">Fermée par le professeur</span>
             </div>
@@ -353,12 +419,13 @@
       }
       const editingThis = editTextsFor === p.id;
       return `<article class="project-card project-card-link${editingThis ? ' is-editing-card' : ''}">
-        <a class="project-cover" href="${esc(projectUrlFor(p))}" target="_blank" rel="noopener" aria-label="Ouvrir ${esc(p.title)}">${coverInner}</a>
+        <a class="project-cover" href="${esc(projectAccessLink(p))}" aria-label="Ouvrir ${esc(p.title)}">${coverInner}</a>
         <button type="button" class="card-edit${editingThis ? ' is-on' : ''}" data-edit-project="${esc(p.id)}" aria-label="${editingThis ? 'Terminer la modification' : 'Modifier les textes de l’activité'}" title="${editingThis ? 'Terminer' : 'Modifier les textes de l’activité'}"><svg class="ico"><use href="#${editingThis ? 'i-check' : 'i-pen'}"/></svg></button>
         <div class="project-body">
           ${body}
+          ${toolButtons(p)}
           <div class="project-actions">
-            <a class="btn btn-primary btn-sm" href="${esc(projectUrlFor(p))}" target="_blank" rel="noopener">Ouvrir l’expérience<svg class="ico"><use href="#i-arrow-right"/></svg></a>
+            <a class="btn btn-primary btn-sm" href="${esc(projectAccessLink(p))}">Ouvrir l’expérience<svg class="ico"><use href="#i-arrow-right"/></svg></a>
           </div>
         </div>
       </article>`;
@@ -766,6 +833,13 @@
     if (!authed) return;
 
     updateProfGate(KleoLive.gateState());
+    if (!KleoLive.gateState().known) {
+      KleoLive.publishGate(true, (err) => {
+        if (!err) updateProfGate(KleoLive.gateState());
+      });
+    }
+    const classQr = $('#prof-class-qr');
+    if (classQr) KleoLive.makeQR(classQr, appBase() + '#/classe', 170);
     renderProfProjects();
     renderStudentPanel();
   }
@@ -1070,7 +1144,7 @@
               <button class="btn btn-soft btn-sm" data-go-prof>Ouvrir</button>
             </div>
             <div class="share-options">
-              <div class="share-opt"><div><span>Fichier de la séance</span><small>Réimportable dans Clio</small></div><button class="btn btn-soft btn-sm" data-export-json><svg class="ico"><use href="#i-download"/></svg>JSON</button></div>
+              <div class="share-opt"><div><span>Fichier de la séance</span><small>Réimportable dans HG-EMC SANCHEZ</small></div><button class="btn btn-soft btn-sm" data-export-json><svg class="ico"><use href="#i-download"/></svg>JSON</button></div>
               <div class="share-opt"><div><span>Tester le lien</span><small>Ouvre le lien dans un nouvel onglet</small></div><button class="btn btn-soft btn-sm" data-open-share>Ouvrir</button></div>
               <div class="share-opt"><div><span>Nom de la séance</span><small>${esc(s.title)}</small></div><span class="badge badge-soft">${s.pages.length} pages</span></div>
             </div>
@@ -1215,30 +1289,37 @@
   /* ------------------------------------------------------------
      Navigation
      ------------------------------------------------------------ */
-  const SCREENS = ['library', 'import', 'generate', 'editor', 'prof', 'correction', 'settings'];
+  const SCREENS = ['library', 'import', 'generate', 'editor', 'prof', 'correction', 'settings', 'outils', 'journal', 'carte'];
   function parseHash() { return location.hash.replace(/^#\/?/, '') || 'library'; }
 
   function teacherAuthed() { return sessionStorage.getItem('kleo_teacher') === '1'; }
 
   function showScreen(name, arg) {
     if (LIBRARY_ONLY && (name === 'import' || name === 'generate' || name === 'editor')) name = 'library';
-    if (name === 'correction' && !teacherAuthed()) {
-      afterLogin = { screen: 'correction', arg: arg || '' };
-      name = 'prof';
+    if (name === 'correction') {
+      if (!teacherAuthed()) { afterLogin = { screen: 'correction', arg: arg || '' }; name = 'prof'; }
+      else { name = 'prof'; state.correctionArg = arg || ''; }
     }
     state.screen = name;
     if (name !== 'generate') clearGeneration();
     document.body.classList.toggle('is-editing', name === 'editor');
-    document.body.classList.toggle('is-prof', name === 'prof' || name === 'correction');
-    document.body.classList.toggle('is-correction', name === 'correction');
+    document.body.classList.toggle('is-prof', name === 'prof');
+    document.body.classList.toggle('is-correction', false);
     SCREENS.forEach((s) => $('#screen-' + s)?.classList.toggle('is-active', s === name));
     $$('.rail-link').forEach((a) => a.classList.toggle('is-active', a.dataset.nav === name));
     if (name === 'editor') { renderEditor(true); closeInspector(); }
     if (name === 'library') renderLibrary();
     if (name === 'import') { fillImportForm(); renderFiles(); }
-    if (name === 'prof') renderProf();
-    if (name === 'correction' && window.KleoCorrection) KleoCorrection.show(arg);
+    if (name === 'prof') {
+      renderProf();
+      if (window.KleoCorrection) KleoCorrection.show(state.correctionArg || arg || '');
+    }
     if (name === 'settings') renderSettings();
+    if (window.KleoTools) {
+      if (name === 'outils') KleoTools.mount('outils', arg);
+      if (name === 'journal') KleoTools.mount('journal', arg);
+      if (name === 'carte') KleoTools.mount('carte', arg);
+    }
     if (name !== 'viewer') window.scrollTo({ top: 0 });
   }
 
@@ -1287,6 +1368,8 @@
       showScreen('library');
       return;
     }
+    if (name === 'ouvrir') { openStudentProject(arg); return; }
+    if (name === 'classe') { showScreen('library'); return; }
     if (name === 'viewer') { openViewer(Number(arg) || 0); return; }
     if (name === 'partage') {
       const shared = D.decodeSession(arg || '');
@@ -1313,7 +1396,7 @@
       showScreen(state.currentId ? 'editor' : 'library');
       return;
     }
-    if (SCREENS.includes(name)) showScreen(name);
+    if (SCREENS.includes(name)) showScreen(name, arg);
     else showScreen('library');
   }
 
@@ -1343,10 +1426,22 @@
       return;
     }
 
+    if (t.closest('#prof-class-copy')) {
+      copyText(appBase() + '#/classe').then(
+        () => toast('Lien de classe copié. Il se bloque quand tu fermes l’accès.'),
+        () => toast('Copie impossible sur ce navigateur.')
+      );
+      return;
+    }
+    if (t.closest('#prof-class-qr-big')) {
+      openQrScreen(appBase() + '#/classe', 'Lien de classe');
+      return;
+    }
+
     const profQr = t.closest('[data-prof-qr]');
     if (profQr) {
       const project = (D.PROJECTS || []).find((p) => p.id === profQr.dataset.profQr);
-      if (project) openQrScreen(absoluteUrl(project.url), project.title);
+      if (project) openQrScreen(studentProjectLink(project), project.title);
       return;
     }
 
@@ -1354,8 +1449,8 @@
     if (profCopy) {
       const project = (D.PROJECTS || []).find((p) => p.id === profCopy.dataset.profCopy);
       if (project) {
-        navigator.clipboard?.writeText(absoluteUrl(project.url)).then(
-          () => toast('Lien copié.'),
+        navigator.clipboard?.writeText(studentProjectLink(project)).then(
+          () => toast('Lien élève copié (bloqué quand tu fermes l’accès).'),
           () => toast('Copie impossible sur ce navigateur.')
         );
       }
@@ -1395,7 +1490,7 @@
       const project = (D.PROJECTS || []).find((p) => p.id === copySession.dataset.copySession);
       const code = project ? sessionCodes()[project.id] : null;
       if (project && code) {
-        navigator.clipboard?.writeText(studentSessionLink(project, code)).then(
+        navigator.clipboard?.writeText(studentProjectSessionLink(project, code)).then(
           () => toast('Lien élèves copié.'),
           () => toast('Copie impossible sur ce navigateur.')
         );
@@ -1998,12 +2093,7 @@
     if (t.closest('[data-drawer="summary"]')) { openDrawer('summary'); return; }
     if (t.closest('[data-close-drawer]')) { closeDrawer(); return; }
     if (t.closest('#drawer-scrim')) { closeDrawer(); return; }
-    if (t.closest('#teacher-toggle')) {
-      const on = $('#screen-viewer').classList.toggle('teacher-mode');
-      $('#teacher-toggle').classList.toggle('is-on', on);
-      toast(on ? 'Mode prof : les zones interactives sont signalées.' : 'Mode prof désactivé.');
-      return;
-    }
+
     if (t.closest('#fullscreen-btn')) {
       const el = document.documentElement;
       const fs = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -2116,7 +2206,7 @@
           const list = Array.isArray(data) ? data : [data];
           list.forEach((x) => { if (x && Array.isArray(x.pages) && x.pages.length) { x.id = D.uid('s'); x.updatedAt = D.now(); state.sessions.push(x); } });
           save(true); renderLibrary(); toast(`${list.length} séance(s) importée(s).`);
-        } catch (err) { toast('Fichier illisible : ce n’est pas un export Clio.'); }
+        } catch (err) { toast('Fichier illisible : ce n’est pas un export HG-EMC SANCHEZ.'); }
       };
       reader.readAsText(f);
       el.value = '';

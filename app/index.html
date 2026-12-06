@@ -5,17 +5,18 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F7F2E7">
-<title>Clio — mes expériences</title>
-<meta name="description" content="Clio — la bibliothèque des expériences interactives d'histoire-géographie : enquêtes, contrôles et parcours prêts à lancer.">
+<title>HG-EMC SANCHEZ</title>
+<meta name="description" content="HG-EMC SANCHEZ - expériences interactives d'histoire-géographie.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261206b">
-<link rel="stylesheet" href="v2.css?v=20261206b">
-<link rel="stylesheet" href="projects.css?v=20261206b">
-<link rel="stylesheet" href="access.css?v=20261206b">
-<link rel="stylesheet" href="students-admin.css?v=20261206b">
-<link rel="stylesheet" href="correction.css?v=20261206b">
+<link rel="stylesheet" href="styles.css?v=20261206c">
+<link rel="stylesheet" href="v2.css?v=20261206c">
+<link rel="stylesheet" href="projects.css?v=20261206c">
+<link rel="stylesheet" href="access.css?v=20261206c">
+<link rel="stylesheet" href="students-admin.css?v=20261206c">
+<link rel="stylesheet" href="correction.css?v=20261206c">
+<link rel="stylesheet" href="tools.css?v=20261206c">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -33,6 +34,7 @@
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
   <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+<symbol id="i-news" viewBox="0 0 24 24"><path d="M4 5h13v14H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M17 8h3v9.5a1.5 1.5 0 0 1-1.5 1.5H17"/><path d="M7 8.5h6M7 11.5h6M7 14.5h4"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11.5 6"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.3-1.3"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5l6-2 6 2 6-2v13l-6 2-6-2-6 2z"/><path d="M9 4.5v13M15 6.5v13"/></symbol>
   <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/></symbol>
@@ -70,33 +72,32 @@
 
 <div id="gate-screen" class="gate-screen">
   <div class="gate-box">
-    <div class="gate-brand">clio<span>.</span></div>
+    <div class="gate-brand"><img class="gate-brand-icon" src="icon.svg" alt=""><span class="gate-brand-word">HG-EMC SANCHEZ</span></div>
     <div class="gate-icon" id="gate-icon"><svg class="ico"><use href="#i-lock"/></svg></div>
     <p class="gate-kicker">Accès de classe</p>
     <h1 id="gate-title">Vérification de l’accès…</h1>
-    <p id="gate-text">Connexion au panneau du professeur.</p>
+    <p id="gate-text">Connexion en cours.</p>
     <div class="gate-actions" id="gate-actions"></div>
-    <a class="gate-teacher" href="#/prof">Je suis le professeur</a>
     <p class="gate-foot">Le verrou de classe se gère depuis le panneau d’accès.</p>
   </div>
 </div>
 
 <div class="app">
   <aside class="rail" aria-label="Navigation principale">
-    <a class="brand" href="#/library" aria-label="Clio, bibliothèque">
+    <a class="brand" href="#/library" aria-label="HG-EMC SANCHEZ, bibliothèque">
       <span class="brand-mark" aria-hidden="true">
         <img src="icon.svg" alt="">
       </span>
-      <span class="brand-word">clio<span>.</span></span>
+      <span class="brand-word">HG-EMC<span>.</span></span>
     </a>
 
     <nav class="rail-nav">
       <a class="rail-link is-active" href="#/library" data-rail data-nav="library"><svg class="ico"><use href="#i-grid"/></svg><span>Bibliothèque</span></a>
       <a class="rail-link" href="#/library" data-rail data-nav="projects" data-scroll="projects-section"><svg class="ico"><use href="#i-layers"/></svg><span>Projets</span></a>
+      <a class="rail-link" href="#/outils" data-rail data-nav="outils"><svg class="ico"><use href="#i-wand"/></svg><span>Outils</span></a>
       <a class="rail-link" href="#/classes" data-rail data-soon="Classes"><svg class="ico"><use href="#i-users"/></svg><span>Classes</span></a>
-      <a class="rail-link" href="#/prof" data-rail data-nav="prof"><svg class="ico"><use href="#i-lock"/></svg><span>Panneau</span></a>
-      <a class="rail-link" href="eleves/" target="_blank" rel="noopener"><svg class="ico"><use href="#i-users"/></svg><span>Espace élèves</span></a>
-      <a class="rail-link" href="#/correction" data-rail data-nav="correction"><svg class="ico"><use href="#i-grade"/></svg><span>Correction</span></a>
+      <a class="rail-link" href="#/prof" data-rail data-nav="prof"><svg class="ico"><use href="#i-lock"/></svg><span>Panneau d'accès</span></a>
+      <a class="rail-link" href="eleves/" target="_blank" rel="noopener"><svg class="ico"><use href="#i-star"/></svg><span>HG-EMC SANCHEZ</span></a>
     </nav>
 
     <div class="rail-foot">
@@ -126,7 +127,7 @@
           <div class="hero-copy">
             <p class="eyebrow"><span class="live-dot"></span>L'atelier de séances</p>
             <h1 id="lib-title">Vos documents deviennent<br><em>une séance qui se vit.</em></h1>
-            <p class="lede">Déposez un cours ou partez d’une page blanche. Clio propose une trame éditable — pages, quiz, frise, cartes — prête à projeter et à manipuler sur iPad.</p>
+            <p class="lede">Déposez un cours ou partez d’une page blanche. La trame proposée est éditable : pages, quiz, frise, cartes, prête à projeter et à manipuler sur iPad.</p>
             <div class="hero-actions">
               <button class="btn btn-cream btn-lg" data-go="import"><svg class="ico"><use href="#i-upload"/></svg>Déposer mes documents</button>
               <button class="btn btn-ghost-cream btn-lg" data-open-viewer="0"><svg class="ico"><use href="#i-play"/></svg>Voir un exemple</button>
@@ -195,7 +196,7 @@
         </section>
 
         <footer class="page-foot">
-          <span>Clio · v2 · les séances sont enregistrées sur cet appareil · <a href="#/prof">Panneau professeur</a></span>
+          <span>HG-EMC SANCHEZ · les séances sont enregistrées sur cet appareil · <a href="#/prof">Panneau d’accès</a></span>
           <span>Partage par lien · export JSON</span>
         </footer>
       </div>
@@ -221,7 +222,7 @@
           <div class="panel-head">
             <div>
               <h2>Déposez vos documents</h2>
-              <p class="panel-sub">Un chapitre, un PDF, des photos, un lien. Clio prépare la trame ; vous complétez le fond.</p>
+              <p class="panel-sub">Un chapitre, un PDF, des photos, un lien. La trame est préparée ; vous complétez le fond.</p>
             </div>
             <span class="badge badge-soft">Privé par défaut</span>
           </div>
@@ -317,7 +318,7 @@
       <div class="gen-wrap">
         <div class="gen-copy">
           <p class="eyebrow"><span class="live-dot"></span>Préparation</p>
-          <h1 id="gen-title">Clio pose la trame,<br><em>vous gardez le fond.</em></h1>
+          <h1 id="gen-title">La trame est prête,<br><em>vous gardez le fond.</em></h1>
           <p class="gen-sub" id="gen-sub">Histoire · 4e · 55 min</p>
 
           <ol class="gen-steps" id="gen-steps">
@@ -417,7 +418,7 @@
       <header class="focusbar prof-bar">
         <button class="icon-btn" data-go="library" aria-label="Retour à la bibliothèque"><svg class="ico"><use href="#i-arrow-left"/></svg></button>
         <div class="focusbar-title">
-          <p class="crumb">Clio / Accès de classe</p>
+          <p class="crumb">HG-EMC SANCHEZ / Accès de classe</p>
           <h1 id="prof-title">Panneau d’accès</h1>
         </div>
         <span class="badge badge-terre">Professeur</span>
@@ -443,22 +444,38 @@
                 <div><span class="badge badge-terre">Accès au site</span><h2>Ouvrir ou fermer</h2></div>
                 <span class="badge" id="prof-gate-pill">…</span>
               </div>
-              <p class="meta">Quand l’accès est fermé, les élèves qui ouvrent le lien voient « Séance fermée ».</p>
+              <p class="meta">Quand l’accès est fermé, les élèves qui ouvrent le lien voient « Séance fermée ». Toi, tu gardes l’accès.</p>
               <button class="btn btn-primary btn-lg" id="prof-gate-btn">Fermer l’accès</button>
               <p class="meta tiny" id="prof-gate-note">Le changement s’applique en quelques secondes.</p>
             </section>
             <section class="panel prof-card">
               <div class="prof-card-head">
-                <div><span class="badge badge-terre">Copies des élèves</span><h2>Correction</h2></div>
+                <div><span class="badge badge-terre">Un seul lien</span><h2>Lien de classe</h2></div>
               </div>
-              <p class="meta">Toutes les copies reçues, par activité et par code de session. Les notes sont enregistrées en ligne.</p>
-              <a class="btn btn-primary btn-lg" href="#/correction"><svg class="ico"><use href="#i-grade"/></svg>Corriger les copies</a>
+              <p class="meta">Donne ce lien une fois : il ouvre la bibliothèque, les activités et les outils. Fermé, il se bloque pour les élèves.</p>
+              <div class="qr-box" id="prof-class-qr"></div>
+              <div class="prof-exp-actions">
+                <button class="btn btn-primary btn-sm" id="prof-class-copy"><svg class="ico"><use href="#i-link"/></svg>Copier le lien de classe</button>
+                <button class="btn btn-ghost btn-sm" id="prof-class-qr-big"><svg class="ico"><use href="#i-expand"/></svg>QR en grand</button>
+              </div>
+            </section>
+            <section class="panel prof-card prof-card-full" id="prof-correction-card">
+              <div class="prof-card-head">
+                <div><span class="badge badge-terre">Copies des élèves</span><h2>Correction</h2></div>
+                <button class="btn btn-ghost btn-sm" id="corr-refresh"><svg class="ico"><use href="#i-play"/></svg>Actualiser</button>
+              </div>
+              <p class="meta">Toutes les copies reçues, par activité et par code de session. Les notes sont enregistrées en ligne. Vous pouvez aussi supprimer une copie.</p>
+              <div class="corr-wrap">
+                <aside class="corr-side panel" id="corr-list" aria-label="Copies reçues"></aside>
+                <div class="corr-main" id="corr-view" aria-live="polite"></div>
+              </div>
+              <div class="corr-zoom" id="corr-zoom" hidden><button class="qr-screen-close" aria-label="Fermer">×</button><div class="corr-zoom-body"></div></div>
             </section>
           </div>
 
           <div class="section-head section-head-wrap prof-exp-head">
             <div>
-              <h2>Espace élèves</h2>
+              <h2>HG-EMC SANCHEZ</h2>
               <p class="section-sub">Les liens par niveau et les expériences mises à disposition.</p>
             </div>
           </div>
@@ -466,8 +483,8 @@
 
           <div class="section-head section-head-wrap prof-exp-head">
             <div>
-              <h2>Expériences</h2>
-              <p class="section-sub">Le lien et le QR de chaque expérience, et son ouverture indépendante.</p>
+              <h2>Expériences & accès</h2>
+              <p class="section-sub">Tout est ici : ouvrir/fermer, lien, QR, codes de session et correction.</p>
             </div>
           </div>
           <div class="prof-projects" id="prof-projects"></div>
@@ -481,23 +498,17 @@
       </div>
     </section>
 
-    <!-- ============================ CORRECTION ============================ -->
-    <section class="screen" id="screen-correction" aria-labelledby="corr-title">
-      <header class="focusbar prof-bar">
-        <button class="icon-btn" data-go="library" aria-label="Retour à la bibliothèque"><svg class="ico"><use href="#i-arrow-left"/></svg></button>
-        <div class="focusbar-title">
-          <p class="crumb">Clio / Professeur</p>
-          <h1 id="corr-title">Correction</h1>
-        </div>
-        <a class="btn btn-ghost btn-sm" href="#/prof"><svg class="ico"><use href="#i-lock"/></svg>Panneau</a>
-        <button class="btn btn-ghost btn-sm" id="corr-refresh">Actualiser</button>
-        <span class="badge badge-terre">Professeur</span>
-      </header>
-      <div class="corr-wrap">
-        <aside class="corr-side panel" id="corr-list" aria-label="Copies reçues"></aside>
-        <div class="corr-main" id="corr-view" aria-live="polite"></div>
-      </div>
-      <div class="corr-zoom" id="corr-zoom" hidden><button class="qr-screen-close" aria-label="Fermer">×</button><div class="corr-zoom-body"></div></div>
+    <!-- ============================ OUTILS ============================ -->
+    <section class="screen" id="screen-outils" aria-labelledby="outils-title">
+      <div id="outils-root"></div>
+    </section>
+
+    <section class="screen" id="screen-journal" aria-labelledby="journal-title">
+      <div id="journal-root"></div>
+    </section>
+
+    <section class="screen" id="screen-carte" aria-labelledby="carte-title">
+      <div id="carte-root"></div>
     </section>
 
     <!-- ============================ RÉGLAGES ============================ -->
@@ -505,7 +516,7 @@
       <header class="focusbar">
         <button class="icon-btn" data-go="library" aria-label="Retour à la bibliothèque"><svg class="ico"><use href="#i-arrow-left"/></svg></button>
         <div class="focusbar-title">
-          <p class="crumb">Clio / Réglages</p>
+          <p class="crumb">HG-EMC SANCHEZ / Réglages</p>
           <h1 id="settings-title">Réglages</h1>
         </div>
       </header>
@@ -552,7 +563,7 @@
 
         <section class="panel settings-card">
           <h2>Application</h2>
-          <p class="meta" id="settingsVersion">Clio · version locale</p>
+          <p class="meta" id="settingsVersion">HG-EMC SANCHEZ · version locale</p>
           <button type="button" class="btn btn-ghost" id="setResetPrefs">Rétablir les réglages par défaut</button>
         </section>
       </div>
@@ -565,10 +576,9 @@
   <div class="viewer-bg" aria-hidden="true"></div>
 
   <header class="viewer-top">
-    <button class="v-close" data-viewer-close><svg class="ico"><use href="#i-arrow-left"/></svg><span>Quitter</span></button>
+    <button class="v-close" data-viewer-close><svg class="ico"><use href="#i-arrow-left"/></svg><span>Retour</span></button>
     <div class="v-title"><strong id="v-title">Des Lumières à la Révolution</strong><span id="v-sub">Histoire · 4e</span></div>
     <div class="v-actions">
-      <button class="v-btn" id="teacher-toggle"><svg class="ico"><use href="#i-eye"/></svg><span>Mode prof</span></button>
       <button class="v-btn" data-drawer="summary"><svg class="ico"><use href="#i-menu"/></svg><span>Sommaire</span></button>
       <button class="v-btn icon" id="fullscreen-btn" aria-label="Plein écran"><svg class="ico"><use href="#i-expand"/></svg></button>
     </div>
@@ -602,7 +612,6 @@
     <div class="notes-body">
       <div class="notes-timer"><svg class="ico"><use href="#i-clock"/></svg><strong id="notes-time">00:00</strong><button class="btn btn-soft btn-sm" id="timer-btn">Démarrer</button></div>
       <div id="notes-content"></div>
-      <div class="notes-tip"><svg class="ico"><use href="#i-spark"/></svg>Astuce : en mode prof, les zones interactives sont entourées.</div>
     </div>
   </aside>
 
@@ -622,23 +631,15 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<<<<<<< HEAD
-<script src="vendor/qrcode.min.js"></script>
-<script src="vendor/mqtt.min.js"></script>
-<script src="live.js?v=20261203a"></script>
-<script src="data.js?v=20261203a"></script>
-<script src="slides.js?v=20261203a"></script>
-<script src="editor.js?v=20261203a"></script>
-<script src="correction.js?v=20261203a"></script>
-<script src="app.js?v=20261203b"></script>
-=======
-<script src="vendor/qrcode.min.js?v=20261206b"></script>
-<script src="vendor/mqtt.min.js?v=20261206b"></script>
-<script src="live.js?v=20261206b"></script>
-<script src="data.js?v=20261206b"></script>
-<script src="slides.js?v=20261206b"></script>
-<script src="editor.js?v=20261206b"></script>
-<script src="app.js?v=20261206b"></script>
->>>>>>> dc0760c (Versionne les fichiers de Clio contre le cache)
+<script src="vendor/qrcode.min.js?v=20261206c"></script>
+<script src="vendor/mqtt.min.js?v=20261206c"></script>
+<script src="live.js?v=20261206c"></script>
+<script src="data.js?v=20261206c"></script>
+<script src="slides.js?v=20261206c"></script>
+<script src="editor.js?v=20261206c"></script>
+<script src="correction.js?v=20261206c"></script>
+<script src="world.js?v=20261206c"></script>
+<script src="tools.js?v=20261206c"></script>
+<script src="app.js?v=20261206c"></script>
 </body>
 </html>

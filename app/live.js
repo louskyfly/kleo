@@ -26,7 +26,10 @@ window.KleoLive = (() => {
   let connectWaiters = [];
   let joining = false;
 
-  const isProf = () => /^#\/(prof|correction)/.test(location.hash);
+  const isProf = () => {
+    if (/^#\/(prof|correction)/.test(location.hash)) return true;
+    try { return sessionStorage.getItem('kleo_teacher') === '1'; } catch (e) { return false; }
+  };
   const randomCode = (n = 5) => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let out = '';
@@ -100,6 +103,7 @@ window.KleoLive = (() => {
         state.open = !!data.open;
         state.updatedAt = data.updatedAt || new Date().toISOString();
         state.known = true;
+        state.offline = false;
         emit();
         applyGate();
       } catch (e) {}
@@ -267,6 +271,11 @@ window.KleoLive = (() => {
       title.textContent = 'Chargement de la séance…';
       text.textContent = 'Récupération de la séance publiée par le professeur.';
       actions.innerHTML = '<span class="gate-loader" aria-hidden="true"></span>';
+    } else if (mode === 'offline') {
+      icon?.classList.remove('is-loading');
+      title.textContent = 'Connexion impossible';
+      text.textContent = "Impossible de joindre la classe. Vérifie le réseau, puis réessaie.";
+      actions.innerHTML = '<button class="btn btn-cream" onclick="location.reload()">Réessayer</button>';
     } else {
       icon?.classList.remove('is-loading');
       title.textContent = 'Séance fermée';
@@ -275,9 +284,21 @@ window.KleoLive = (() => {
     }
   }
 
+  function showClosed(title, text) {
+    const t = $('#gate-title');
+    const p = $('#gate-text');
+    const a = $('#gate-actions');
+    const i = $('#gate-icon');
+    if (i) i.classList.remove('is-loading');
+    if (t) t.textContent = title || 'Accès fermé';
+    if (p) p.textContent = text || "Le professeur n'a pas ouvert cet accès.";
+    if (a) a.innerHTML = '<button class="btn btn-cream" onclick="location.reload()">Réessayer</button>';
+    showGate();
+  }
+
   function applyGate() {
     if (isProf()) { hideGate(); return; }
-    if (state.known && !state.open) { setGateContent('closed'); showGate(); return; }
+    if (state.known && !state.open) { setGateContent(state.offline ? 'offline' : 'closed'); showGate(); return; }
     if (joining) { setGateContent('join'); showGate(); return; }
     if (!state.known) { setGateContent('loading'); showGate(); return; }
     hideGate();
@@ -285,12 +306,15 @@ window.KleoLive = (() => {
 
   function startGate() {
     connect();
-    if (!isProf()) {
+    if (isProf()) {
+      const el = $('#gate-screen');
+      if (el) { el.hidden = true; el.classList.add('is-hidden'); }
+    } else {
       setGateContent('loading');
       showGate();
       setTimeout(() => {
-        if (!state.known) { state.known = true; state.open = true; emit(); applyGate(); }
-      }, 2600);
+        if (!state.known) { state.known = true; state.open = false; state.offline = true; emit(); applyGate(); }
+      }, 8000);
     }
     window.addEventListener('hashchange', applyGate);
     applyGate();
@@ -320,6 +344,7 @@ window.KleoLive = (() => {
     randomCode,
     joinURL: (code) => `${APP_URL}#/join/${code}`,
     applyGate,
+    showClosed,
     beginJoin,
     endJoin,
     isProf

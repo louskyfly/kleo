@@ -54,6 +54,10 @@ body.is-prof .rail { display: none; }
 .prof-wrap { width: min(1120px, 100%); margin: 0 auto; padding: 30px 40px 60px; }
 .prof-grid { display: grid; grid-template-columns: minmax(0, 460px); gap: 18px; }
 .prof-card { display: flex; flex-direction: column; gap: 12px; }
+#prof-dashboard .prof-grid { grid-template-columns: 1fr; }
+.prof-card-full { grid-column: 1 / -1; }
+#prof-correction-card .corr-wrap { padding: 0; grid-template-columns: 280px minmax(0, 1fr); }
+#prof-correction-card .corr-side { top: 12px; max-height: 70vh; }
 .prof-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .prof-card h2 { margin-top: 6px; font-family: var(--font-display); font-size: 24px; font-weight: 500; letter-spacing: -.025em; }
 .prof-card .meta { line-height: 1.55; }

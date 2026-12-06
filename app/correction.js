@@ -42,6 +42,18 @@ window.KleoCorrection = (() => {
   };
 
   const copyKey = (pid, code, id) => pid + '|' + code + '|' + id;
+
+  async function deleteCopy(pid, code, id) {
+    const project = projectById(pid);
+    if (!project || !project.copies) throw new Error('projet');
+    await putJson(project.copies.root + '/sessions/' + code + '/copies/' + id, null);
+    await putJson(project.copies.root + '/sessions/' + code + '/grades/' + id, null);
+    const sess = st.sessions[pid]?.[code];
+    if (sess) { if (sess.copies) delete sess.copies[id]; if (sess.grades) delete sess.grades[id]; }
+    const k = copyKey(pid, code, id);
+    delete st.localGrades[k];
+    delete st.saving[k];
+  }
   const projects = () => (D.PROJECTS || []);
   const projectById = (id) => projects().find((p) => p.id === id);
   const withCopies = () => projects().filter((p) => p.copies);
@@ -629,7 +641,8 @@ window.KleoCorrection = (() => {
           <h2>${esc(copy.names)}</h2>
           <p class="meta">${esc(sub.group.className || 'Classe non renseignée')} · envoyée le ${esc(fmtDate(copy.at, true))}</p>
         </div>
-        <div class="corr-total"><div class="corr-total-score"><strong data-total>0</strong><span>/ ${pts(max)}</span></div><p class="corr-total-names">${esc(copy.names)}</p><small class="corr-save" data-save-state></small></div>
+        <div class="corr-total"><div class="corr-total-score"><strong data-total>0</strong><span>/ ${pts(max)}</span></div><p class="corr-total-names">${esc(copy.names)}</p><small class="corr-save" data-save-state></small>
+          <button class="btn btn-ghost btn-sm" id="corr-delete" data-project="${esc(pid)}" data-code="${esc(code)}" data-copy="${esc(copyId)}" style="margin-left:auto;color:#b44">Supprimer la copie</button></div>
       </header>
 
       <section class="panel corr-sec">
@@ -871,7 +884,7 @@ window.KleoCorrection = (() => {
 
   /* ---------------- Événements ---------------- */
   function bind() {
-    const screen = $('#screen-correction');
+    const screen = $('#prof-dashboard');
     if (!screen || st.mounted) return;
     st.mounted = true;
 
@@ -940,6 +953,27 @@ window.KleoCorrection = (() => {
       }
       if (t.closest('#corr-zoom')) { $('#corr-zoom').hidden = true; return; }
       if (t.closest('#corr-refresh')) { refresh(); return; }
+      const del = t.closest('#corr-delete');
+      if (del) {
+        const pid = del.dataset.project || '';
+        const code = del.dataset.code || '';
+        const id = del.dataset.copy || '';
+        if (!pid || !code || !id) return;
+        if (!confirm('Supprimer cette copie ? Cette action est définitive.')) return;
+        del.disabled = true;
+        del.textContent = 'Suppression…';
+        deleteCopy(pid, code, id).then(() => {
+          st.copyId = null;
+          renderList();
+          renderView();
+          toast('Copie supprimée.');
+        }, () => {
+          del.disabled = false;
+          del.textContent = 'Supprimer la copie';
+          toast('Suppression impossible. Vérifie la connexion.');
+        });
+        return;
+      }
       if (t.closest('#corr-import-btn')) {
         const text = $('#corr-import-text')?.value || '';
         if (!text.trim()) return;
@@ -981,17 +1015,17 @@ window.KleoCorrection = (() => {
     if (parts[0] === 'bareme') {
       const p = (parts[1] && projectById(parts[1])) || withCopies()[0];
       if (p) { st.view = 'bareme'; st.pid = p.id; st.copyId = null; }
-      history.replaceState(null, '', '#/correction');
+      history.replaceState(null, '', '#/prof');
       refresh();
     } else if (parts[0] === 'copie' && parts[1]) {
       st.pendingImport = decodeURIComponent(parts.slice(1).join('/'));
-      history.replaceState(null, '', '#/correction');
+      history.replaceState(null, '', '#/prof');
       refresh().then(() => decodeCopyCode(st.pendingImport).then(importPayload).catch(() => toast('Lien de correction illisible.')));
     } else if (parts[0]) {
       const code = parts[0].toUpperCase();
       const p = withCopies()[0];
       if (p) { st.pid = p.id; st.code = code; st.copyId = null; }
-      history.replaceState(null, '', '#/correction');
+      history.replaceState(null, '', '#/prof');
       refresh();
     } else {
       refresh();

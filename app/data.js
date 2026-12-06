@@ -220,6 +220,7 @@
 
   const PROJECTS = [{
     id: 'proj_egypte',
+    tools: ['journal'],
     title: 'Mystère en Égypte',
     subtitle: "L'enquête du professeur Désiré",
     subject: 'histoire',
@@ -243,6 +244,7 @@
     ]
   }, {
     id: 'proj_grece',
+    tools: ['journal'],
     title: 'Le monde des cités grecques',
     subtitle: 'La chasse au proviseur',
     subject: 'histoire',
@@ -268,6 +270,7 @@
     ]
   }, {
     id: 'proj_regimes',
+    tools: ['journal', 'carte'],
     title: 'URSS de Staline / Allemagne nazie',
     subtitle: 'Le contrôle de troisième, en binôme',
     subject: 'histoire',
