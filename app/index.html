@@ -97,7 +97,6 @@
       <a class="rail-link" href="#/outils" data-rail data-nav="outils"><svg class="ico"><use href="#i-wand"/></svg><span>Outils</span></a>
       <a class="rail-link" href="#/classes" data-rail data-soon="Classes"><svg class="ico"><use href="#i-users"/></svg><span>Classes</span></a>
       <a class="rail-link" href="#/prof" data-rail data-nav="prof"><svg class="ico"><use href="#i-lock"/></svg><span>Panneau d'accès</span></a>
-      <a class="rail-link" href="eleves/" target="_blank" rel="noopener"><svg class="ico"><use href="#i-star"/></svg><span>HG-EMC SANCHEZ</span></a>
     </nav>
 
     <div class="rail-foot">
@@ -462,7 +461,10 @@
             <section class="panel prof-card prof-card-full" id="prof-correction-card">
               <div class="prof-card-head">
                 <div><span class="badge badge-terre">Copies des élèves</span><h2>Correction</h2></div>
-                <button class="btn btn-ghost btn-sm" id="corr-refresh"><svg class="ico"><use href="#i-play"/></svg>Actualiser</button>
+                <div class="prof-card-actions">
+                  <button class="btn btn-ghost btn-sm" id="corr-refresh"><svg class="ico"><use href="#i-play"/></svg>Actualiser</button>
+                  <button class="btn btn-ghost btn-sm is-danger" id="corr-delete-all"><svg class="ico"><use href="#i-close"/></svg>Supprimer toutes les copies</button>
+                </div>
               </div>
               <p class="meta">Toutes les copies reçues, par activité et par code de session. Les notes sont enregistrées en ligne. Vous pouvez aussi supprimer une copie.</p>
               <div class="corr-wrap">

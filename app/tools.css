@@ -198,25 +198,26 @@
 .bg-blueprint { background: #123a5c; background-image: linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px); background-size: 22px 22px; --jt-ink: #e7f2fb; --jt-strong: #fff; --jt-rule: #e7f2fb; }
 
 /* ---------- cartes ---------- */
+.mt-layout { display: flex; flex-direction: column; gap: 16px; padding: 18px clamp(16px, 3vw, 40px) 60px; }
+.mt-stage-full { min-width: 0; }
 .mt-scroll {
-  overflow: auto;
+  overflow: hidden;
   border-radius: 16px;
   background: #dfeaf2;
   border: 1px solid rgba(21,36,32,.12);
   box-shadow: 0 24px 60px -34px rgba(0,0,0,.4);
 }
-#m-svg { display: block; width: 100%; height: auto; min-height: 320px; touch-action: none; cursor: crosshair; }
+#m-svg { display: block; width: 100%; height: auto; max-height: 62vh; min-height: 300px; touch-action: none; cursor: crosshair; }
 .mt-ocean { fill: #dfeaf2; }
 .mt-country { fill: #e9e2cf; stroke: #cfc6ae; stroke-width: .6; }
 .mt-country.alt { fill: #e4dcc6; }
 .mt-grid { stroke: rgba(30,74,65,.16); stroke-width: .7; }
 .mt-grid.is-main { stroke: rgba(30,74,65,.35); stroke-width: 1.2; }
-.mt-dot { stroke: #fff; stroke-width: 2; cursor: grab; }
+.mt-dot { stroke: #fff; stroke-width: 2; }
 .mt-label-bg { fill: rgba(255,255,255,.92); stroke: rgba(0,0,0,.08); }
 .mt-label { font: 600 10px var(--font-ui); fill: #152420; pointer-events: none; }
-.mt-point { cursor: grab; }
-.mt-zone { cursor: pointer; }
-.mt-line { cursor: pointer; }
+.mt-point, .mt-zone, .mt-line { cursor: move; }
+.mt-zone polygon { cursor: move; }
 .mt-zone-label, .mt-line-label { font: 700 12px var(--font-ui); fill: #152420; paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; }
 .mt-legend-bg { fill: rgba(255,255,255,.94); stroke: rgba(0,0,0,.15); }
 .mt-legend-title { font: 700 10px var(--font-ui); fill: #152420; letter-spacing: .08em; text-transform: uppercase; }
@@ -224,7 +225,27 @@
 .mt-draft-zone { fill: rgba(46,94,140,.2); stroke: #2e5e8c; stroke-width: 2; stroke-dasharray: 6 4; }
 .mt-draft-dot { fill: #2e5e8c; }
 .mt-draft-line { stroke: #b8542f; stroke-width: 2; stroke-dasharray: 6 4; }
-.mt-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mt-handle { fill: #fff; stroke: #b8542f; stroke-width: 2; cursor: pointer; }
+.mt-handle-move { fill: #b8542f; stroke: #fff; cursor: move; }
+.mt-hint { margin: 10px 4px 0; font-size: 12px; line-height: 1.45; color: var(--ink-2, #3c4b44); opacity: .85; }
+.mt-stage-mode { font-weight: 600; }
+.mt-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; }
+.mt-panel-card {
+  background: var(--surface, #fffdf7);
+  border: 1px solid var(--line, rgba(21,36,32,.12));
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.mt-panel-card h2 { margin: 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2, #3c4b44); }
+.mt-panel-head h1 { font-family: var(--font-display); font-size: 25px; line-height: 1.05; margin: 2px 0 0; letter-spacing: -.02em; }
+.mt-head-row { display: flex; gap: 10px; align-items: flex-start; }
+.mt-head-row .icon-btn { flex: 0 0 auto; }
+.mt-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mt-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
 .mt-tool {
   border: 1px solid var(--line, rgba(21,36,32,.14));
   background: rgba(255,255,255,.55);
@@ -239,6 +260,20 @@
 .mt-legend-row > span { width: 16px; height: 16px; border-radius: 4px; flex: 0 0 auto; }
 .mt-legend-row input { flex: 1; min-width: 0; border: 1px solid var(--line, rgba(21,36,32,.18)); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 12px; background: #fff; color: var(--ink, #152420); }
 .mt-legend-row button { border: 0; background: transparent; color: #b44; font-size: 16px; cursor: pointer; }
+.mt-el-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: 9px;
+  border: 1px solid transparent; cursor: pointer; font-size: 12px;
+}
+.mt-el-row:hover { background: rgba(21,36,32,.05); }
+.mt-el-row.is-on { border-color: rgba(184,84,47,.45); background: rgba(184,84,47,.08); }
+.mt-el-dot { width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; border: 1px solid rgba(0,0,0,.15); }
+.mt-el-type { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2, #3c4b44); opacity: .7; width: 42px; flex: 0 0 auto; }
+.mt-el-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-el-row button { border: 0; background: none; color: #b44; font-size: 15px; cursor: pointer; }
+.mt-panel-card .tool-row > label { flex: 1 1 90px; }
+.mt-panel-card output { font-variant-numeric: tabular-nums; font-weight: 600; }
+.mt-panel-card textarea { resize: vertical; }
 
 /* ---------- hub ---------- */
 .tools-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin: 22px 0 30px; }

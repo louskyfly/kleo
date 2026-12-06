@@ -772,6 +772,8 @@ window.KleoTools = (() => {
   const M_KEY = 'clio.carte.v1.';
   const M = { doc: null, docId: 'libre', project: null, retour: '', selected: null, tool: 'select', draft: null, drag: null, view: { x: 0, y: 0, w: 1000, h: 520 } };
   const M_COLORS = ['#b8542f', '#1e4a41', '#2e5e8c', '#d9a441', '#7a3b8f', '#c0392b', '#2c7a4b', '#111827'];
+  const M_W = 1000;
+  const M_H = 520;
 
   function mDefault(project) {
     return {
@@ -794,6 +796,9 @@ window.KleoTools = (() => {
   function mLoad() {
     const saved = readStore(M_KEY + M.docId, null);
     M.doc = saved && Array.isArray(saved.points) ? saved : mDefault(M.project);
+    if (!Array.isArray(M.doc.zones)) M.doc.zones = [];
+    if (!Array.isArray(M.doc.lines)) M.doc.lines = [];
+    if (!Array.isArray(M.doc.legend)) M.doc.legend = [];
     M.selected = null;
   }
   function mSaveNow() {
@@ -814,49 +819,57 @@ window.KleoTools = (() => {
     const all = [...M.doc.points, ...M.doc.zones, ...M.doc.lines];
     return all.find((x) => x.id === M.selected) || null;
   }
+  function mZoneCenter(z) {
+    const pts = z.points || [];
+    if (!pts.length) return { x: 0, y: 0 };
+    return {
+      x: pts.reduce((a, p) => a + p.x, 0) / pts.length,
+      y: pts.reduce((a, p) => a + p.y, 0) / pts.length
+    };
+  }
 
   function mGraticule() {
     let out = '';
     for (let lon = -150; lon <= 150; lon += 30) {
-      const x = (lon + 180) / 360 * 1000;
+      const x = (lon + 180) / 360 * M_W;
       out += '<line x1="' + x + '" y1="10" x2="' + x + '" y2="510" class="mt-grid' + (lon === 0 ? ' is-main' : '') + '"/>';
     }
     for (let lat = -60; lat <= 60; lat += 30) {
       const y = (90 - lat) / 180 * 500 + 10;
-      out += '<line x1="0" y1="' + y + '" x2="1000" y2="' + y + '" class="mt-grid' + (lat === 0 ? ' is-main' : '') + '"/>';
+      out += '<line x1="0" y1="' + y + '" x2="' + M_W + '" y2="' + y + '" class="mt-grid' + (lat === 0 ? ' is-main' : '') + '"/>';
     }
     return out;
   }
 
   function mWorldHTML() {
-    const paths = worldPaths();
-    return paths.map((d, i) => '<path d="' + d + '" class="mt-country' + (i % 3 === 0 ? ' alt' : '') + '"/>').join('');
+    return worldPaths().map((d, i) => '<path d="' + d + '" class="mt-country' + (i % 3 === 0 ? ' alt' : '') + '"/>').join('');
   }
 
   function mPointHTML(p) {
     const label = p.label || 'Point';
+    const size = p.size || 9;
     const w = Math.max(34, label.length * 6.4 + 14);
     return '<g class="mt-point" data-mpoint="' + p.id + '" transform="translate(' + p.x + ',' + p.y + ')">'
-      + '<circle r="' + (p.size || 9) + '" fill="' + esc(p.color) + '" class="mt-dot"/>'
-      + '<rect x="' + ((p.size || 9) + 3) + '" y="-10" width="' + w + '" height="20" rx="5" class="mt-label-bg"/>'
-      + '<text x="' + ((p.size || 9) + 10) + '" y="4" class="mt-label">' + esc(label) + '</text>'
+      + (p.desc ? '<title>' + esc(p.desc) + '</title>' : '')
+      + '<circle r="' + size + '" fill="' + esc(p.color) + '" class="mt-dot"/>'
+      + '<rect x="' + (size + 3) + '" y="-10" width="' + w + '" height="20" rx="5" class="mt-label-bg"/>'
+      + '<text x="' + (size + 10) + '" y="4" class="mt-label">' + esc(label) + '</text>'
       + '</g>';
   }
   function mZoneHTML(z) {
     const pts = (z.points || []).map((pt) => pt.x + ',' + pt.y).join(' ');
     if (!pts) return '';
-    const cx = (z.points || []).reduce((a, p) => a + p.x, 0) / z.points.length;
-    const cy = (z.points || []).reduce((a, p) => a + p.y, 0) / z.points.length;
+    const c = mZoneCenter(z);
     return '<g class="mt-zone" data-mzone="' + z.id + '">'
       + '<polygon points="' + pts + '" fill="' + esc(z.color) + '" fill-opacity="' + (z.opacity == null ? .22 : z.opacity) + '" stroke="' + esc(z.color) + '" stroke-width="2"/>'
-      + (z.label ? '<text x="' + cx + '" y="' + (cy - 6) + '" class="mt-zone-label">' + esc(z.label) + '</text>' : '')
+      + (z.label ? '<text x="' + c.x + '" y="' + (c.y - 6) + '" class="mt-zone-label">' + esc(z.label) + '</text>' : '')
       + '</g>';
   }
   function mLineHTML(l) {
     const mx = (l.x1 + l.x2) / 2;
     const my = (l.y1 + l.y2) / 2;
     return '<g class="mt-line" data-mline="' + l.id + '">'
-      + '<line x1="' + l.x1 + '" y1="' + l.y1 + '" x2="' + l.x2 + '" y2="' + l.y2 + '" stroke="' + esc(l.color) + '" stroke-width="2.4" ' + (l.dashed ? 'stroke-dasharray="7 5"' : '') + ' marker-end="url(#m-arrow)"/>'
+      + '<line x1="' + l.x1 + '" y1="' + l.y1 + '" x2="' + l.x2 + '" y2="' + l.y2 + '" stroke="' + esc(l.color) + '" stroke-width="' + (l.width || 2.4) + '" ' + (l.dashed ? 'stroke-dasharray="7 5"' : '') + ' marker-end="url(#m-arrow)"/>'
       + (l.label ? '<text x="' + mx + '" y="' + (my - 6) + '" class="mt-line-label">' + esc(l.label) + '</text>' : '')
       + '</g>';
   }
@@ -867,11 +880,11 @@ window.KleoTools = (() => {
     const boxH = 26 + entries.length * 19;
     const pos = M.doc.legendPos || 'bl';
     let x = 20;
-    let y = 520 - boxH - 18;
-    if (pos === 'br') x = 1000 - boxW - 20;
+    let y = M_H - boxH - 18;
+    if (pos === 'br') x = M_W - boxW - 20;
     if (pos === 'tl') y = 18;
-    if (pos === 'tr') { x = 1000 - boxW - 20; y = 18; }
-    return '<g class="mt-legend" data-mlegend="1" transform="translate(' + x + ',' + y + ')">'
+    if (pos === 'tr') { x = M_W - boxW - 20; y = 18; }
+    return '<g class="mt-legend" transform="translate(' + x + ',' + y + ')">'
       + '<rect width="' + boxW + '" height="' + boxH + '" rx="8" class="mt-legend-bg"/>'
       + '<text x="10" y="17" class="mt-legend-title">Légende</text>'
       + entries.map((e, i) => '<rect x="10" y="' + (27 + i * 19) + '" width="13" height="13" rx="3" fill="' + esc(e.color) + '"/>'
@@ -879,66 +892,23 @@ window.KleoTools = (() => {
       + '</g>';
   }
 
-  function renderMap() {
-    const old = $('#carte-root');
-    if (!old) return;
-    const root = old.cloneNode(false);
-    old.replaceWith(root);
-    const doc = M.doc;
-    const toolName = { select: 'Sélection', point: 'Point', zone: 'Zone', line: 'Flèche', pan: 'Déplacer' }[M.tool] || 'Sélection';
-    root.innerHTML = ''
-      + '<div class="tool-shell">'
-      + '<aside class="tool-side">'
-      + '<header class="tool-side-head">'
-      + '<p class="crumb">Outils / Cartes</p>'
-      + '<h1>' + esc(doc.title) + '</h1>'
-      + '<p class="meta">Planisphère ou fond importé. Place des points, dessine des zones, relie-les et ajoute une légende.</p>'
-      + '<div class="tool-bar">'
-      + '<button class="btn btn-primary btn-sm" data-mact="save">Enregistrer</button>'
-      + '<button class="btn btn-ghost btn-sm" data-mact="export">Exporter</button>'
-      + '<button class="btn btn-ghost btn-sm" data-mact="print">Imprimer</button>'
-      + '<button class="btn btn-ghost btn-sm" data-mact="new">Nouveau</button>'
-      + '</div>'
-      + '</header>'
-      + '<div class="tool-group"><h2>Fond</h2><div class="tool-bar">'
-      + '<button class="btn btn-ghost btn-sm' + (doc.mode === 'planisphere' ? ' is-on' : '') + '" data-mm="planisphere">Planisphère</button>'
-      + '<button class="btn btn-ghost btn-sm' + (doc.mode === 'image' ? ' is-on' : '') + '" data-mm="image">Image</button>'
-      + '<button class="btn btn-ghost btn-sm" data-mact="pick-bg">Importer un fond</button>'
-      + '</div><input type="file" id="m-bg-input" accept="image/*" hidden></div>'
-      + '<div class="tool-group"><h2>Outil</h2><div class="mt-tools">'
-      + [['select', 'Sélection'], ['point', 'Point'], ['zone', 'Zone'], ['line', 'Flèche'], ['pan', 'Déplacer']].map(([k, label]) => '<button type="button" class="mt-tool' + (M.tool === k ? ' is-on' : '') + '" data-mtool="' + k + '">' + label + '</button>').join('')
-      + '</div><p class="meta tiny">Outil : ' + toolName + (M.draft ? ' · clic pour fermer' : '') + '</p></div>'
-      + '<div class="tool-group" id="m-inspector"></div>'
-      + '<div class="tool-group"><h2>Légende</h2><div id="m-legend-list"></div>'
-      + '<div class="tool-row"><input type="text" id="m-legend-label" placeholder="Nouvelle entrée"><input type="color" id="m-legend-color" value="#b8542f"></div>'
-      + '<button class="btn btn-ghost btn-sm" data-mact="add-legend">Ajouter à la légende</button>'
-      + '<label class="tool-field">Position<select data-mlegend-pos>'
-      + [['bl', 'En bas à gauche'], ['br', 'En bas à droite'], ['tl', 'En haut à gauche'], ['tr', 'En haut à droite']].map(([v, l]) => '<option value="' + v + '"' + (doc.legendPos === v ? ' selected' : '') + '>' + l + '</option>').join('')
-      + '</select></label></div>'
-      + '<div class="tool-group"><h2>Zoom</h2><div class="tool-bar">'
-      + '<button class="btn btn-ghost btn-sm" data-mzoom="in">+</button>'
-      + '<button class="btn btn-ghost btn-sm" data-mzoom="out">−</button>'
-      + '<button class="btn btn-ghost btn-sm" data-mzoom="reset">Recentrer</button>'
-      + '</div></div>'
-      + (M.retour ? '<div class="tool-group"><a class="btn btn-ghost btn-sm" href="' + esc(M.retour) + '"><svg class="ico"><use href="#i-arrow-left"/></svg>Retour à l’activité</a></div>' : '')
-      + '</aside>'
-      + '<div class="tool-stage">'
-      + '<div class="tool-stage-bar"><span>' + (doc.mode === 'image' ? 'Fond importé' : 'Planisphère') + '</span><span id="m-save-state">Enregistré sur cet appareil</span></div>'
-      + '<div class="mt-scroll"><svg id="m-svg" viewBox="' + M.view.x + ' ' + M.view.y + ' ' + M.view.w + ' ' + M.view.h + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Carte interactive">'
-      + '<defs><marker id="m-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>'
-      + '<rect x="0" y="0" width="1000" height="520" class="mt-ocean"/>'
-      + (doc.mode === 'image' && doc.bg ? '<image href="' + esc(doc.bg) + '" x="0" y="0" width="1000" height="520" preserveAspectRatio="xMidYMid slice"/>' : '<g id="m-world">' + mWorldHTML() + '</g><g id="m-graticule">' + mGraticule() + '</g>')
-      + '<g id="m-zones">' + doc.zones.map(mZoneHTML).join('') + '</g>'
-      + '<g id="m-lines">' + doc.lines.map(mLineHTML).join('') + '</g>'
-      + '<g id="m-points">' + doc.points.map(mPointHTML).join('') + '</g>'
-      + '<g id="m-legend">' + mLegendHTML() + '</g>'
-      + (M.draft ? '<g id="m-draft">' + mDraftHTML() + '</g>' : '')
-      + '</svg></div>'
-      + '</div>'
-      + '</div>';
-    renderMLegend();
-    renderMInspector();
-    bindMap();
+  function mHandlesHTML() {
+    const sel = mSelected();
+    if (!sel) return '';
+    const h = [];
+    if (sel.x != null) {
+      const s = sel.size || 9;
+      h.push('<circle class="mt-handle" data-mhandle="point-size" cx="' + (sel.x + s + 9) + '" cy="' + (sel.y + s + 9) + '" r="6"><title>Taille</title></circle>');
+    } else if (sel.points) {
+      sel.points.forEach((p, i) => h.push('<circle class="mt-handle" data-mhandle="zone-vertex" data-index="' + i + '" cx="' + p.x + '" cy="' + p.y + '" r="5.5"><title>Sommet</title></circle>'));
+      const c = mZoneCenter(sel);
+      h.push('<circle class="mt-handle mt-handle-move" data-mhandle="zone-move" cx="' + c.x + '" cy="' + c.y + '" r="7"><title>Déplacer la zone</title></circle>');
+    } else if (sel.x1 != null) {
+      h.push('<circle class="mt-handle" data-mhandle="line-start" cx="' + sel.x1 + '" cy="' + sel.y1 + '" r="6"><title>Début</title></circle>');
+      h.push('<circle class="mt-handle" data-mhandle="line-end" cx="' + sel.x2 + '" cy="' + sel.y2 + '" r="6"><title>Fin</title></circle>');
+      h.push('<circle class="mt-handle mt-handle-move" data-mhandle="line-move" cx="' + ((sel.x1 + sel.x2) / 2) + '" cy="' + ((sel.y1 + sel.y2) / 2) + '" r="6.5"><title>Déplacer</title></circle>');
+    }
+    return h.length ? '<g id="m-handles">' + h.join('') + '</g>' : '';
   }
 
   function mDraftHTML() {
@@ -954,6 +924,72 @@ window.KleoTools = (() => {
     return '';
   }
 
+  function renderMap() {
+    const old = $('#carte-root');
+    if (!old) return;
+    const root = old.cloneNode(false);
+    old.replaceWith(root);
+    const doc = M.doc;
+    const toolName = { select: 'Sélection', point: 'Point', zone: 'Zone', line: 'Flèche', pan: 'Déplacer' }[M.tool] || 'Sélection';
+    root.innerHTML = ''
+      + '<div class="mt-layout">'
+      + '<div class="mt-stage-full">'
+      + '<div class="tool-stage-bar"><span class="mt-stage-mode">' + (doc.mode === 'image' ? 'Fond importé' : 'Planisphère') + '</span><span id="m-save-state">Enregistré sur cet appareil</span></div>'
+      + '<div class="mt-scroll"><svg id="m-svg" viewBox="' + M.view.x + ' ' + M.view.y + ' ' + M.view.w + ' ' + M.view.h + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Carte interactive">'
+      + '<defs><marker id="m-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>'
+      + '<rect x="0" y="0" width="' + M_W + '" height="' + M_H + '" class="mt-ocean"/>'
+      + (doc.mode === 'image' && doc.bg ? '<image href="' + esc(doc.bg) + '" x="0" y="0" width="' + M_W + '" height="' + M_H + '" preserveAspectRatio="xMidYMid slice"/>' : '<g id="m-world">' + mWorldHTML() + '</g><g id="m-graticule">' + mGraticule() + '</g>')
+      + '<g id="m-zones">' + doc.zones.map(mZoneHTML).join('') + '</g>'
+      + '<g id="m-lines">' + doc.lines.map(mLineHTML).join('') + '</g>'
+      + '<g id="m-points">' + doc.points.map(mPointHTML).join('') + '</g>'
+      + '<g id="m-legend">' + mLegendHTML() + '</g>'
+      + (M.draft ? '<g id="m-draft">' + mDraftHTML() + '</g>' : '')
+      + mHandlesHTML()
+      + '</svg></div>'
+      + '<p class="mt-hint">Clique un élément pour le sélectionner : glisse-le pour le déplacer, utilise les poignées pour le redimensionner. La molette zoome.</p>'
+      + '</div>'
+      + '<div class="mt-panel">'
+      + '<section class="mt-panel-card mt-panel-head">'
+      + '<div class="mt-head-row"><a class="icon-btn" href="#/outils" aria-label="Retour aux outils"><svg class="ico"><use href="#i-arrow-left"/></svg></a>'
+      + '<div><p class="crumb">Outils / Cartes</p><h1>' + esc(doc.title) + '</h1></div></div>'
+      + '<p class="meta">Planisphère ou fond importé. Place des points, dessine des zones, trace des flèches, puis habille la carte d’une légende.</p>'
+      + '<div class="tool-bar">'
+      + '<button class="btn btn-primary btn-sm" data-mact="save">Enregistrer</button>'
+      + '<button class="btn btn-ghost btn-sm" data-mact="export">Exporter</button>'
+      + '<button class="btn btn-ghost btn-sm" data-mact="print">Imprimer</button>'
+      + '<button class="btn btn-ghost btn-sm" data-mact="new">Nouvelle carte</button>'
+      + '</div>'
+      + (M.retour ? '<a class="btn btn-ghost btn-sm" href="' + esc(M.retour) + '"><svg class="ico"><use href="#i-arrow-left"/></svg>Retour à l’activité</a>' : '')
+      + '</section>'
+      + '<section class="mt-panel-card"><h2>Outil</h2><div class="mt-tools">'
+      + [['select', 'Sélection'], ['point', 'Point'], ['zone', 'Zone'], ['line', 'Flèche'], ['pan', 'Déplacer']].map(([k, label]) => '<button type="button" class="mt-tool' + (M.tool === k ? ' is-on' : '') + '" data-mtool="' + k + '">' + label + '</button>').join('')
+      + '</div><p class="meta tiny">Outil : ' + toolName + (M.draft ? ' · clique pour fermer' : '') + '</p></section>'
+      + '<section class="mt-panel-card"><h2>Fond</h2><div class="tool-bar">'
+      + '<button class="btn btn-ghost btn-sm' + (doc.mode === 'planisphere' ? ' is-on' : '') + '" data-mm="planisphere">Planisphère</button>'
+      + '<button class="btn btn-ghost btn-sm' + (doc.mode === 'image' ? ' is-on' : '') + '" data-mm="image">Image</button>'
+      + '<button class="btn btn-ghost btn-sm" data-mact="pick-bg">Importer un fond</button>'
+      + '</div><input type="file" id="m-bg-input" accept="image/*" hidden></section>'
+      + '<section class="mt-panel-card"><div id="m-inspector"></div></section>'
+      + '<section class="mt-panel-card"><div class="mt-card-head"><h2>Éléments</h2><button class="btn btn-ghost btn-sm is-danger" data-mact="clear-all">Tout effacer</button></div><div id="m-elements"></div></section>'
+      + '<section class="mt-panel-card"><h2>Légende</h2><div id="m-legend-list"></div>'
+      + '<div class="tool-row"><input type="text" id="m-legend-label" placeholder="Nouvelle entrée"><input type="color" id="m-legend-color" value="#b8542f"></div>'
+      + '<button class="btn btn-ghost btn-sm" data-mact="add-legend">Ajouter à la légende</button>'
+      + '<label class="tool-field">Position<select data-mlegend-pos>'
+      + [['bl', 'En bas à gauche'], ['br', 'En bas à droite'], ['tl', 'En haut à gauche'], ['tr', 'En haut à droite']].map(([v, l]) => '<option value="' + v + '"' + (doc.legendPos === v ? ' selected' : '') + '>' + l + '</option>').join('')
+      + '</select></label></section>'
+      + '<section class="mt-panel-card"><h2>Zoom</h2><div class="tool-bar">'
+      + '<button class="btn btn-ghost btn-sm" data-mzoom="in">+</button>'
+      + '<button class="btn btn-ghost btn-sm" data-mzoom="out">−</button>'
+      + '<button class="btn btn-ghost btn-sm" data-mzoom="reset">Recentrer</button>'
+      + '</div></section>'
+      + '</div>'
+      + '</div>';
+    renderMLegend();
+    renderMElements();
+    renderMInspector();
+    bindMap();
+  }
+
   function renderMLegend() {
     const box = $('#m-legend-list');
     if (!box) return;
@@ -962,13 +998,30 @@ window.KleoTools = (() => {
       + '<button type="button" data-mlegend-del="' + i + '" aria-label="Supprimer">×</button></div>').join('');
   }
 
+  function renderMElements() {
+    const box = $('#m-elements');
+    if (!box) return;
+    const rows = [];
+    M.doc.points.forEach((p) => rows.push({ id: p.id, type: 'Point', color: p.color, label: p.label || 'Point' }));
+    M.doc.zones.forEach((z) => rows.push({ id: z.id, type: 'Zone', color: z.color, label: z.label || 'Zone' }));
+    M.doc.lines.forEach((l) => rows.push({ id: l.id, type: 'Flèche', color: l.color, label: l.label || 'Flèche' }));
+    box.innerHTML = rows.length
+      ? rows.map((r) => '<div class="mt-el-row' + (M.selected === r.id ? ' is-on' : '') + '" data-mselect="' + r.id + '">'
+        + '<span class="mt-el-dot" style="background:' + esc(r.color) + '"></span>'
+        + '<span class="mt-el-type">' + r.type + '</span>'
+        + '<span class="mt-el-label">' + esc(r.label) + '</span>'
+        + '<button type="button" data-mel-del="' + r.id + '" aria-label="Supprimer">×</button>'
+        + '</div>').join('')
+      : '<p class="meta">Aucun élément pour le moment. Ajoute un point, une zone ou une flèche.</p>';
+  }
+
   function renderMInspector() {
     const box = $('#m-inspector');
     if (!box) return;
     if (M.draft && M.draft.type === 'zone') {
       box.innerHTML = '<h2>Zone en cours</h2><p class="meta">Clique sur la carte pour ajouter des sommets.</p>'
-        + '<button class="btn btn-primary btn-sm" data-mact="close-zone">Terminer la zone</button>'
-        + '<button class="btn btn-ghost btn-sm" data-mact="cancel-draft">Annuler</button>';
+        + '<div class="tool-bar"><button class="btn btn-primary btn-sm" data-mact="close-zone">Terminer la zone</button>'
+        + '<button class="btn btn-ghost btn-sm" data-mact="cancel-draft">Annuler</button></div>';
       return;
     }
     if (M.draft && M.draft.type === 'line') {
@@ -978,31 +1031,35 @@ window.KleoTools = (() => {
     }
     const sel = mSelected();
     if (!sel) {
-      box.innerHTML = '<h2>Réglages</h2><p class="meta">Choisis un outil puis clique sur la carte. Clique un point, une zone ou une flèche pour le modifier.</p>';
+      box.innerHTML = '<h2>Réglages</h2><p class="meta">Clique un élément sur la carte ou dans la liste. Ses réglages apparaissent ici : couleur, taille, texte, position.</p>';
       return;
     }
-    if (sel.x != null && sel.y != null) {
+    if (sel.x != null) {
       box.innerHTML = '<h2>Point</h2>'
         + '<label class="tool-field">Nom<input type="text" data-mset="label" value="' + esc(sel.label || '') + '"></label>'
-        + '<label class="tool-field">Description<textarea rows="3" data-mset="desc">' + esc(sel.desc || '') + '</textarea></label>'
+        + '<label class="tool-field">Description<textarea rows="2" data-mset="desc">' + esc(sel.desc || '') + '</textarea></label>'
         + '<div class="tool-row"><label>Couleur<input type="color" data-mset="color" value="' + esc(sel.color || '#b8542f') + '"></label>'
-        + '<label>Taille<input type="range" min="5" max="20" step="1" data-mset="size" value="' + (sel.size || 9) + '"></label></div>'
-        + '<button class="btn btn-ghost btn-sm" data-mact="del">Supprimer le point</button>';
+        + '<label>Taille <output data-mout="size">' + (sel.size || 9) + '</output><input type="range" min="4" max="40" step="1" data-mset="size" value="' + (sel.size || 9) + '"></label></div>'
+        + '<div class="tool-row"><label>X<input type="number" min="0" max="1000" step="1" data-mset="x" value="' + Math.round(sel.x) + '"></label>'
+        + '<label>Y<input type="number" min="0" max="520" step="1" data-mset="y" value="' + Math.round(sel.y) + '"></label></div>'
+        + '<button class="btn btn-ghost btn-sm is-danger" data-mact="del">Supprimer le point</button>';
       return;
     }
     if (sel.points) {
       box.innerHTML = '<h2>Zone</h2>'
         + '<label class="tool-field">Nom<input type="text" data-mset="label" value="' + esc(sel.label || '') + '"></label>'
         + '<div class="tool-row"><label>Couleur<input type="color" data-mset="color" value="' + esc(sel.color || '#2e5e8c') + '"></label>'
-        + '<label>Opacité<input type="range" min="0.05" max="0.6" step="0.05" data-mset="opacity" value="' + (sel.opacity == null ? .22 : sel.opacity) + '"></label></div>'
-        + '<button class="btn btn-ghost btn-sm" data-mact="del">Supprimer la zone</button>';
+        + '<label>Opacité <output data-mout="opacity">' + Math.round((sel.opacity == null ? .22 : sel.opacity) * 100) + '%</output><input type="range" min="0.05" max="0.8" step="0.05" data-mset="opacity" value="' + (sel.opacity == null ? .22 : sel.opacity) + '"></label></div>'
+        + '<p class="meta tiny">' + sel.points.length + ' sommets · glisse les poignées blanches pour redimensionner.</p>'
+        + '<button class="btn btn-ghost btn-sm is-danger" data-mact="del">Supprimer la zone</button>';
       return;
     }
     box.innerHTML = '<h2>Flèche</h2>'
       + '<label class="tool-field">Nom<input type="text" data-mset="label" value="' + esc(sel.label || '') + '"></label>'
-      + '<label class="tool-field">Couleur<input type="color" data-mset="color" value="' + esc(sel.color || '#b8542f') + '"></label>'
+      + '<div class="tool-row"><label>Couleur<input type="color" data-mset="color" value="' + esc(sel.color || '#b8542f') + '"></label>'
+      + '<label>Épaisseur <output data-mout="width">' + (sel.width || 2.4) + '</output><input type="range" min="1" max="10" step="0.4" data-mset="width" value="' + (sel.width || 2.4) + '"></label></div>'
       + '<label class="tool-check"><input type="checkbox" data-mset="dashed"' + (sel.dashed ? ' checked' : '') + '> Pointillés</label>'
-      + '<button class="btn btn-ghost btn-sm" data-mact="del">Supprimer la flèche</button>';
+      + '<button class="btn btn-ghost btn-sm is-danger" data-mact="del">Supprimer la flèche</button>';
   }
 
   function mToBase(e) {
@@ -1046,27 +1103,126 @@ window.KleoTools = (() => {
     renderMap();
   }
 
+  function mDelete(id) {
+    if (!id) return;
+    M.doc.points = M.doc.points.filter((x) => x.id !== id);
+    M.doc.zones = M.doc.zones.filter((x) => x.id !== id);
+    M.doc.lines = M.doc.lines.filter((x) => x.id !== id);
+    if (M.selected === id) M.selected = null;
+    mSaveSoon();
+    renderMap();
+  }
+
+  function mUpdateElement(sel) {
+    const svg = $('#m-svg');
+    if (!svg || !sel) return;
+    if (sel.x != null) {
+      const g = svg.querySelector('[data-mpoint="' + sel.id + '"]');
+      if (g) {
+        const size = sel.size || 9;
+        g.setAttribute('transform', 'translate(' + sel.x + ',' + sel.y + ')');
+        const dot = g.querySelector('.mt-dot');
+        if (dot) dot.setAttribute('r', size);
+        const bg = g.querySelector('.mt-label-bg');
+        if (bg) bg.setAttribute('x', size + 3);
+        const tx = g.querySelector('.mt-label');
+        if (tx) tx.setAttribute('x', size + 10);
+      }
+    } else if (sel.points) {
+      const g = svg.querySelector('[data-mzone="' + sel.id + '"]');
+      if (g) {
+        const poly = g.querySelector('polygon');
+        if (poly) {
+          poly.setAttribute('points', sel.points.map((p) => p.x + ',' + p.y).join(' '));
+          poly.setAttribute('fill-opacity', sel.opacity == null ? .22 : sel.opacity);
+          poly.setAttribute('fill', sel.color);
+          poly.setAttribute('stroke', sel.color);
+        }
+        const lbl = g.querySelector('.mt-zone-label');
+        if (lbl) { const c = mZoneCenter(sel); lbl.setAttribute('x', c.x); lbl.setAttribute('y', c.y - 6); lbl.textContent = sel.label || ''; }
+      }
+    } else if (sel.x1 != null) {
+      const g = svg.querySelector('[data-mline="' + sel.id + '"]');
+      if (g) {
+        const line = g.querySelector('line');
+        if (line) {
+          line.setAttribute('x1', sel.x1); line.setAttribute('y1', sel.y1);
+          line.setAttribute('x2', sel.x2); line.setAttribute('y2', sel.y2);
+          line.setAttribute('stroke', sel.color);
+          line.setAttribute('stroke-width', sel.width || 2.4);
+          line.setAttribute('stroke-dasharray', sel.dashed ? '7 5' : 'none');
+        }
+        const lbl = g.querySelector('.mt-line-label');
+        if (lbl) { lbl.setAttribute('x', (sel.x1 + sel.x2) / 2); lbl.setAttribute('y', (sel.y1 + sel.y2) / 2 - 6); lbl.textContent = sel.label || ''; }
+      }
+    }
+  }
+
+  function mRenderHandles() {
+    const svg = $('#m-svg');
+    if (!svg) return;
+    const old = svg.querySelector('#m-handles');
+    if (old) old.remove();
+    const html = mHandlesHTML();
+    if (html) svg.insertAdjacentHTML('beforeend', html);
+  }
+
   function bindMap() {
     const svg = $('#m-svg');
     const root = $('#carte-root');
     if (!svg || !root) return;
+
     svg.addEventListener('pointerdown', (e) => {
+      const handle = e.target.closest('[data-mhandle]');
+      const sel0 = mSelected();
+      if (handle && sel0) {
+        M.drag = {
+          type: 'handle', kind: handle.dataset.mhandle, index: Number(handle.dataset.index || 0),
+          id: sel0.id, start: mToBase(e), base: JSON.parse(JSON.stringify(sel0))
+        };
+        svg.setPointerCapture?.(e.pointerId);
+        e.preventDefault();
+        return;
+      }
       const pointEl = e.target.closest('[data-mpoint]');
       if (pointEl) {
         M.selected = pointEl.dataset.mpoint;
         const p = M.doc.points.find((x) => x.id === M.selected);
         if (p) {
-          M.drag = { type: 'point', id: p.id, sx: e.clientX, sy: e.clientY, x: p.x, y: p.y, start: mToBase(e) };
+          M.drag = { type: 'point', id: p.id, start: mToBase(e), base: { x: p.x, y: p.y } };
           svg.setPointerCapture?.(e.pointerId);
           e.preventDefault();
         }
-        renderMInspector();
+        mRenderHandles();
+        renderMInspector(); renderMElements();
         return;
       }
       const zoneEl = e.target.closest('[data-mzone]');
-      if (zoneEl) { M.selected = zoneEl.dataset.mzone; renderMInspector(); return; }
+      if (zoneEl) {
+        M.selected = zoneEl.dataset.mzone;
+        const z = M.doc.zones.find((x) => x.id === M.selected);
+        if (z) {
+          M.drag = { type: 'zone', id: z.id, start: mToBase(e), base: JSON.parse(JSON.stringify(z)) };
+          svg.setPointerCapture?.(e.pointerId);
+          e.preventDefault();
+        }
+        mRenderHandles();
+        renderMInspector(); renderMElements();
+        return;
+      }
       const lineEl = e.target.closest('[data-mline]');
-      if (lineEl) { M.selected = lineEl.dataset.mline; renderMInspector(); return; }
+      if (lineEl) {
+        M.selected = lineEl.dataset.mline;
+        const l = M.doc.lines.find((x) => x.id === M.selected);
+        if (l) {
+          M.drag = { type: 'line', id: l.id, start: mToBase(e), base: { x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 } };
+          svg.setPointerCapture?.(e.pointerId);
+          e.preventDefault();
+        }
+        mRenderHandles();
+        renderMInspector(); renderMElements();
+        return;
+      }
       const base = mToBase(e);
       if (M.tool === 'pan') {
         M.drag = { type: 'pan', sx: e.clientX, sy: e.clientY, vx: M.view.x, vy: M.view.y, rect: svg.getBoundingClientRect() };
@@ -1085,7 +1241,7 @@ window.KleoTools = (() => {
         if (!M.draft) { M.draft = { type: 'line', x1: base.x, y1: base.y, x2: base.x, y2: base.y }; renderMap(); }
         else {
           M.draft.x2 = base.x; M.draft.y2 = base.y;
-          const l = { id: uid('l'), x1: M.draft.x1, y1: M.draft.y1, x2: base.x, y2: base.y, label: '', color: '#b8542f', dashed: false };
+          const l = { id: uid('l'), x1: M.draft.x1, y1: M.draft.y1, x2: base.x, y2: base.y, label: '', color: '#b8542f', dashed: false, width: 2.4 };
           M.doc.lines.push(l);
           M.selected = l.id;
           M.draft = null;
@@ -1096,36 +1252,94 @@ window.KleoTools = (() => {
         return;
       }
       M.selected = null;
-      renderMInspector();
+      renderMInspector(); renderMElements();
     });
+
     svg.addEventListener('pointermove', (e) => {
       const d = M.drag;
       if (!d) return;
-      if (d.type === 'point') {
-        const base = mToBase(e);
-        const p = M.doc.points.find((x) => x.id === d.id);
-        if (!p) return;
-        p.x = clamp(base.x, 4, 996);
-        p.y = clamp(base.y, 4, 516);
-        const g = svg.querySelector('[data-mpoint="' + p.id + '"]');
-        if (g) g.setAttribute('transform', 'translate(' + p.x + ',' + p.y + ')');
-      } else if (d.type === 'pan') {
+      const base = mToBase(e);
+      if (d.type === 'pan') {
         const rect = d.rect;
         M.view.x = d.vx - (e.clientX - d.sx) / rect.width * M.view.w;
         M.view.y = d.vy - (e.clientY - d.sy) / rect.height * M.view.h;
         svg.setAttribute('viewBox', M.view.x + ' ' + M.view.y + ' ' + M.view.w + ' ' + M.view.h);
+        return;
+      }
+      if (d.type === 'point') {
+        const p = M.doc.points.find((x) => x.id === d.id);
+        if (!p) return;
+        p.x = clamp(base.x, 4, M_W - 4);
+        p.y = clamp(base.y, 4, M_H - 4);
+        mUpdateElement(p); mRenderHandles();
+        return;
+      }
+      if (d.type === 'zone') {
+        const z = M.doc.zones.find((x) => x.id === d.id);
+        if (!z) return;
+        const dx = base.x - d.start.x;
+        const dy = base.y - d.start.y;
+        z.points = d.base.points.map((p) => ({ x: clamp(p.x + dx, 0, M_W), y: clamp(p.y + dy, 0, M_H) }));
+        mUpdateElement(z); mRenderHandles();
+        return;
+      }
+      if (d.type === 'line') {
+        const l = M.doc.lines.find((x) => x.id === d.id);
+        if (!l) return;
+        const dx = base.x - d.start.x;
+        const dy = base.y - d.start.y;
+        const bx = clamp(dx, -Math.min(d.base.x1, d.base.x2), M_W - Math.max(d.base.x1, d.base.x2));
+        const by = clamp(dy, -Math.min(d.base.y1, d.base.y2), M_H - Math.max(d.base.y1, d.base.y2));
+        l.x1 = d.base.x1 + bx; l.y1 = d.base.y1 + by;
+        l.x2 = d.base.x2 + bx; l.y2 = d.base.y2 + by;
+        mUpdateElement(l); mRenderHandles();
+        return;
+      }
+      if (d.type === 'handle') {
+        const sel = mSelected();
+        if (!sel) return;
+        if (d.kind === 'point-size') {
+          const dist = Math.hypot(base.x - sel.x, base.y - sel.y);
+          sel.size = clamp(Math.round(dist / 1.6), 4, 40);
+        } else if (d.kind === 'line-start') {
+          sel.x1 = clamp(base.x, 0, M_W); sel.y1 = clamp(base.y, 0, M_H);
+        } else if (d.kind === 'line-end') {
+          sel.x2 = clamp(base.x, 0, M_W); sel.y2 = clamp(base.y, 0, M_H);
+        } else if (d.kind === 'line-move') {
+          const dx = base.x - d.start.x;
+          const dy = base.y - d.start.y;
+          const bx = clamp(dx, -Math.min(d.base.x1, d.base.x2), M_W - Math.max(d.base.x1, d.base.x2));
+          const by = clamp(dy, -Math.min(d.base.y1, d.base.y2), M_H - Math.max(d.base.y1, d.base.y2));
+          sel.x1 = d.base.x1 + bx; sel.y1 = d.base.y1 + by;
+          sel.x2 = d.base.x2 + bx; sel.y2 = d.base.y2 + by;
+        } else if (d.kind === 'zone-vertex') {
+          const pt = sel.points[d.index];
+          if (pt) { pt.x = clamp(base.x, 0, M_W); pt.y = clamp(base.y, 0, M_H); }
+        } else if (d.kind === 'zone-move') {
+          const dx = base.x - d.start.x;
+          const dy = base.y - d.start.y;
+          sel.points = d.base.points.map((p) => ({ x: clamp(p.x + dx, 0, M_W), y: clamp(p.y + dy, 0, M_H) }));
+        }
+        mUpdateElement(sel);
+        mRenderHandles();
+        const out = document.querySelector('[data-mout="size"]');
+        if (out && sel.size != null) out.textContent = sel.size;
       }
     });
-    svg.addEventListener('pointerup', () => {
-      if (M.drag?.type === 'point') mSaveSoon();
+
+    const endDrag = () => {
+      if (M.drag && M.drag.type !== 'pan') mSaveSoon();
       M.drag = null;
-    });
+    };
+    svg.addEventListener('pointerup', endDrag);
+    svg.addEventListener('pointercancel', endDrag);
+
     svg.addEventListener('wheel', (e) => {
       e.preventDefault();
       const base = mToBase(e);
       const factor = e.deltaY < 0 ? .9 : 1.1;
       const nw = clamp(M.view.w * factor, 180, 1600);
-      const nh = nw * 520 / 1000;
+      const nh = nw * M_H / M_W;
       const rx = (base.x - M.view.x) / M.view.w;
       const ry = (base.y - M.view.y) / M.view.h;
       M.view.x = base.x - rx * nw;
@@ -1142,24 +1356,33 @@ window.KleoTools = (() => {
       const zoom = e.target.closest('[data-mzoom]');
       if (zoom) {
         const z = zoom.dataset.mzoom;
-        if (z === 'reset') M.view = { x: 0, y: 0, w: 1000, h: 520 };
+        if (z === 'reset') M.view = { x: 0, y: 0, w: M_W, h: M_H };
         else {
           const f = z === 'in' ? .82 : 1.22;
           const cx = M.view.x + M.view.w / 2;
           const cy = M.view.y + M.view.h / 2;
           const nw = clamp(M.view.w * f, 180, 1600);
-          const nh = nw * 520 / 1000;
+          const nh = nw * M_H / M_W;
           M.view = { x: cx - nw / 2, y: cy - nh / 2, w: nw, h: nh };
         }
         svg.setAttribute('viewBox', M.view.x + ' ' + M.view.y + ' ' + M.view.w + ' ' + M.view.h);
         return;
+      }
+      const elDel = e.target.closest('[data-mel-del]');
+      if (elDel) { mDelete(elDel.dataset.melDel); return; }
+      const selRow = e.target.closest('[data-mselect]');
+      if (selRow) { M.selected = selRow.dataset.mselect; renderMap(); return; }
+      const lgDel = e.target.closest('[data-mlegend-del]');
+      if (lgDel) {
+        M.doc.legend.splice(Number(lgDel.dataset.mlegendDel), 1);
+        mSaveSoon(); renderMap(); return;
       }
       const act = e.target.closest('[data-mact]');
       if (act) {
         const a = act.dataset.mact;
         if (a === 'save') { mSaveNow(); toast('Carte enregistrée.'); }
         if (a === 'new') {
-          if (!confirm('Créer une nouvelle carte ? La carte actuelle reste enregistrée.')) return;
+          if (!confirm('Créer une nouvelle carte ? La carte actuelle sera remplacée.')) return;
           M.doc = mDefault(M.project);
           M.selected = null;
           mSaveNow();
@@ -1177,16 +1400,16 @@ window.KleoTools = (() => {
         if (a === 'pick-bg') $('#m-bg-input')?.click();
         if (a === 'close-zone') mCloseZone();
         if (a === 'cancel-draft') { M.draft = null; renderMap(); }
+        if (a === 'clear-all') {
+          if (!confirm('Effacer tous les points, zones et flèches de la carte ?')) return;
+          M.doc.points = []; M.doc.zones = []; M.doc.lines = []; M.selected = null;
+          mSaveSoon(); renderMap();
+        }
         if (a === 'del') {
           const sel = mSelected();
           if (!sel) return;
           if (!confirm('Supprimer cet élément ?')) return;
-          M.doc.points = M.doc.points.filter((x) => x.id !== sel.id);
-          M.doc.zones = M.doc.zones.filter((x) => x.id !== sel.id);
-          M.doc.lines = M.doc.lines.filter((x) => x.id !== sel.id);
-          M.selected = null;
-          mSaveSoon();
-          renderMap();
+          mDelete(sel.id);
         }
         if (a === 'add-legend') {
           const label = ($('#m-legend-label')?.value || '').trim();
@@ -1199,6 +1422,7 @@ window.KleoTools = (() => {
         return;
       }
     });
+
     root.addEventListener('input', (e) => {
       const lg = e.target.closest('[data-mlegend]');
       if (lg) {
@@ -1206,22 +1430,24 @@ window.KleoTools = (() => {
         if (M.doc.legend[i]) { M.doc.legend[i].label = lg.value; mSaveSoon(); }
         return;
       }
-      const pos = e.target.closest('[data-mlegend-pos]');
-      if (pos) { M.doc.legendPos = pos.value; mSaveSoon(); renderMap(); return; }
       const set = e.target.closest('[data-mset]');
       if (!set) return;
       const sel = mSelected();
       if (!sel) return;
       const key = set.dataset.mset;
       let value = set.type === 'checkbox' ? set.checked : set.value;
-      if (key === 'size' || key === 'opacity') value = Number(value);
+      if (['size', 'opacity', 'width', 'x', 'y'].includes(key)) value = Number(value);
       sel[key] = value;
-      if (key === 'label') {
-        const t = svg.querySelector('[data-mpoint="' + sel.id + '"] .mt-label, [data-mzone="' + sel.id + '"] .mt-zone-label, [data-mline="' + sel.id + '"] .mt-line-label');
-        if (t) t.textContent = value;
+      mUpdateElement(sel);
+      mRenderHandles();
+      const out = document.querySelector('[data-mout="' + key + '"]');
+      if (out) {
+        if (key === 'opacity') out.textContent = Math.round(value * 100) + '%';
+        else out.textContent = value;
       }
       mSaveSoon();
     });
+
     root.addEventListener('change', (e) => {
       const pos = e.target.closest('[data-mlegend-pos]');
       if (pos) { M.doc.legendPos = pos.value; mSaveSoon(); renderMap(); return; }
@@ -1236,11 +1462,14 @@ window.KleoTools = (() => {
         const sel = mSelected();
         if (!sel) return;
         const key = set.dataset.mset;
-        sel[key] = set.type === 'checkbox' ? set.checked : set.value;
+        let value = set.type === 'checkbox' ? set.checked : set.value;
+        if (['size', 'opacity', 'width', 'x', 'y'].includes(key)) value = Number(value);
+        sel[key] = value;
         mSaveSoon();
         renderMap();
       }
     });
+
     const bgInput = $('#m-bg-input');
     if (bgInput) {
       bgInput.onchange = () => {
@@ -1270,7 +1499,7 @@ window.KleoTools = (() => {
       .mt-grid{stroke:rgba(30,74,65,.16);stroke-width:.7}
       .mt-grid.is-main{stroke:rgba(30,74,65,.35);stroke-width:1.2}
       .mt-dot{stroke:#fff;stroke-width:2}
-      .mt-label-bg{fill:rgba(255,255,255,.9);stroke:rgba(0,0,0,.08)}
+      .mt-label-bg{fill:rgba(255,255,255,.92);stroke:rgba(0,0,0,.08)}
       .mt-label{font:600 10px Inter,sans-serif;fill:#152420}
       .mt-zone-label,.mt-line-label{font:700 12px Inter,sans-serif;fill:#152420;paint-order:stroke;stroke:#fff;stroke-width:3px}
       .mt-legend-bg{fill:rgba(255,255,255,.94);stroke:rgba(0,0,0,.15)}
@@ -1286,7 +1515,7 @@ window.KleoTools = (() => {
     const svg = $('#m-svg');
     if (!svg) return '';
     const clone = svg.cloneNode(true);
-    clone.querySelectorAll('#m-draft').forEach((n) => n.remove());
+    clone.querySelectorAll('#m-draft, #m-handles').forEach((n) => n.remove());
     return '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
       + '<meta name="viewport" content="width=device-width, initial-scale=1">'
       + '<title>' + esc(M.doc ? M.doc.title : 'Carte') + '</title>'
@@ -1300,7 +1529,7 @@ window.KleoTools = (() => {
     M.retour = parsed.retour || (M.project ? '#/ouvrir/' + encodeURIComponent(M.project.id) : '');
     M.tool = 'select';
     M.draft = null;
-    M.view = { x: 0, y: 0, w: 1000, h: 520 };
+    M.view = { x: 0, y: 0, w: M_W, h: M_H };
     mLoad();
     renderMap();
   }
