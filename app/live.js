@@ -5,7 +5,11 @@
 window.KleoLive = (() => {
   'use strict';
 
-  const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+  const BROKERS = [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt',
+    'wss://test.mosquitto.org:8081/mqtt'
+  ];
   const ROOT = 'kleo/live/7d3f9a1c';
   const GATE_TOPIC = ROOT + '/gate';
   const SESSION_PREFIX = ROOT + '/session/';
@@ -43,77 +47,119 @@ window.KleoLive = (() => {
     listeners.forEach((cb) => { try { cb({ ...state }); } catch (e) {} });
   }
 
-  function connect(cb) {
-    if (typeof mqtt === 'undefined') { cb?.(false); return; }
-    if (client) {
-      if (connected) { cb?.(true); return; }
-      const waiter = cb;
-      connectWaiters.push(waiter);
-      setTimeout(() => {
-        const i = connectWaiters.indexOf(waiter);
-        if (i >= 0) { connectWaiters.splice(i, 1); waiter?.(false); }
-      }, 6000);
+  /* Plusieurs serveurs publics en parallèle : si l'un tombe, les autres
+     prennent le relais. Le prof publie sur tous ; les élèves écoutent tous
+     et gardent l'état le plus récent. */
+  const SUBS = [GATE_TOPIC, PROJECT_PREFIX + '+', TEXTS_TOPIC, STUDENTS_TOPIC];
+  const clients = [];
+  let started = false;
+  let defaultTimer = null;
+  const live = () => clients.filter((c) => c.connected);
+  const newer = (a, b) => !b || !a || String(a) >= String(b);
+
+  function handleMessage(topic, payload) {
+    let data;
+    try { data = JSON.parse(payload.toString()); } catch (e) { return; }
+    if (topic === TEXTS_TOPIC) {
+      if (!data || typeof data !== 'object') return;
+      if (state.textsAt && data.__at && String(data.__at) < String(state.textsAt)) return;
+      state.textsAt = data.__at || state.textsAt;
+      state.texts = data;
+      emit();
       return;
     }
-    client = mqtt.connect(BROKER, {
-      clientId: 'kleo-' + Math.random().toString(16).slice(2),
-      clean: true,
-      connectTimeout: 6000,
-      reconnectPeriod: 5000
-    });
-    client.on('connect', () => {
-      connected = true;
-      client.subscribe(GATE_TOPIC, { qos: 1 });
-      client.subscribe(PROJECT_PREFIX + '+', { qos: 1 });
-      client.subscribe(TEXTS_TOPIC, { qos: 1 });
-      client.subscribe(STUDENTS_TOPIC, { qos: 1 });
-      // Pas d'état publié sur ce serveur : accès ouvert par défaut.
+    if (topic === STUDENTS_TOPIC) {
+      if (!data || typeof data !== 'object') return;
+      if (state.students && !newer(data.updatedAt, state.students.updatedAt)) return;
+      state.students = data;
+      emit();
+      return;
+    }
+    if (topic.startsWith(PROJECT_PREFIX)) {
+      const id = topic.slice(PROJECT_PREFIX.length);
+      const cur = state.projects[id];
+      if (cur && !newer(data.updatedAt, cur.updatedAt)) return;
+      state.projects[id] = { open: !!data.open, updatedAt: data.updatedAt || null };
+      emit();
+      return;
+    }
+    if (topic !== GATE_TOPIC) return;
+    if (state.known && state.updatedAt && !state.defaulted && !newer(data.updatedAt, state.updatedAt)) return;
+    state.open = !!data.open;
+    state.updatedAt = data.updatedAt || new Date().toISOString();
+    state.known = true;
+    state.defaulted = false;
+    state.offline = false;
+    emit();
+    applyGate();
+  }
+
+  function onAnyConnect(c) {
+    connected = true;
+    client = c;
+    SUBS.forEach((t) => c.subscribe(t, { qos: 1 }));
+    if (!defaultTimer) {
+      // Aucun état publié sur les serveurs joignables : accès ouvert par défaut.
+      defaultTimer = setTimeout(() => {
+        if (!state.known) { state.known = true; state.open = true; state.defaulted = true; state.offline = false; emit(); applyGate(); }
+      }, 3000);
+    }
+    if (isProf()) setTimeout(() => healBroker(c), 3500);
+    const ws = connectWaiters; connectWaiters = [];
+    ws.forEach((w) => w?.(true));
+  }
+
+  /* Le prof recopie l'état connu sur un serveur qui vient de (re)connecter. */
+  function healBroker(c) {
+    if (!c.connected) return;
+    const pub = (t, obj) => { try { c.publish(t, JSON.stringify(obj), { qos: 1, retain: true }); } catch (e) {} };
+    if (state.known && !state.defaulted && state.updatedAt) pub(GATE_TOPIC, { open: state.open, updatedAt: state.updatedAt });
+    Object.keys(state.projects).forEach((id) => { const p = state.projects[id]; if (p && p.updatedAt) pub(PROJECT_PREFIX + id, p); });
+    if (state.texts && Object.keys(state.texts).length) pub(TEXTS_TOPIC, state.texts);
+    if (state.students) pub(STUDENTS_TOPIC, state.students);
+  }
+
+  function connect(cb) {
+    if (typeof mqtt === 'undefined') { cb?.(false); return; }
+    if (live().length) { cb?.(true); return; }
+    if (cb) {
+      connectWaiters.push(cb);
       setTimeout(() => {
-        if (!state.known) { state.known = true; state.open = true; state.offline = false; emit(); applyGate(); }
-      }, 2500);
-      connectWaiters.forEach((w) => w?.(true));
-      connectWaiters = [];
-      cb?.(true);
-    });
-    client.on('message', (topic, payload) => {
-      if (topic === TEXTS_TOPIC) {
-        try {
-          const data = JSON.parse(payload.toString());
-          state.texts = data && typeof data === 'object' ? data : {};
-          emit();
-        } catch (e) {}
-        return;
-      }
-      if (topic === STUDENTS_TOPIC) {
-        try {
-          const data = JSON.parse(payload.toString());
-          state.students = data && typeof data === 'object' ? data : null;
-          emit();
-        } catch (e) {}
-        return;
-      }
-      if (topic.startsWith(PROJECT_PREFIX)) {
-        const id = topic.slice(PROJECT_PREFIX.length);
-        try {
-          const data = JSON.parse(payload.toString());
-          state.projects[id] = { open: !!data.open, updatedAt: data.updatedAt || null };
-          emit();
-        } catch (e) {}
-        return;
-      }
-      if (topic !== GATE_TOPIC) return;
+        const i = connectWaiters.indexOf(cb);
+        if (i >= 0) { connectWaiters.splice(i, 1); cb(live().length > 0); }
+      }, 7000);
+    }
+    if (started) return;
+    started = true;
+    BROKERS.forEach((url) => {
+      let c;
       try {
-        const data = JSON.parse(payload.toString());
-        state.open = !!data.open;
-        state.updatedAt = data.updatedAt || new Date().toISOString();
-        state.known = true;
-        state.offline = false;
-        emit();
-        applyGate();
-      } catch (e) {}
+        c = mqtt.connect(url, {
+          clientId: 'kleo-' + Math.random().toString(16).slice(2),
+          clean: true,
+          connectTimeout: 6000,
+          reconnectPeriod: 5000
+        });
+      } catch (e) { return; }
+      clients.push(c);
+      c.on('connect', () => onAnyConnect(c));
+      c.on('message', handleMessage);
+      c.on('close', () => { connected = live().length > 0; if (client === c) client = live()[0] || null; });
+      c.on('error', () => {});
     });
-    client.on('close', () => { connected = false; });
-    client.on('error', () => {});
+  }
+
+  /* Publie sur tous les serveurs joignables ; réussite si au moins un accepte. */
+  function publishAll(topic, payload, cb) {
+    const targets = live();
+    if (!targets.length) { cb?.(new Error('Connexion au serveur de classe impossible.')); return; }
+    let left = targets.length, ok = false, lastErr = null;
+    targets.forEach((c) => {
+      c.publish(topic, payload, { qos: 1, retain: true }, (err) => {
+        if (err) lastErr = err; else ok = true;
+        if (--left === 0) cb?.(ok ? null : lastErr);
+      });
+    });
   }
 
   function onGate(cb) {
@@ -126,7 +172,7 @@ window.KleoLive = (() => {
     connect((ok) => {
       if (!ok) { cb?.(new Error('Connexion au serveur de classe impossible.')); return; }
       const updatedAt = new Date().toISOString();
-      client.publish(GATE_TOPIC, JSON.stringify({ open, updatedAt }), { qos: 1, retain: true }, (err) => {
+      publishAll(GATE_TOPIC, JSON.stringify({ open, updatedAt }), (err) => {
         if (!err) {
           state.open = open;
           state.updatedAt = updatedAt;
@@ -143,7 +189,7 @@ window.KleoLive = (() => {
     connect((ok) => {
       if (!ok) { cb?.(new Error('Connexion au serveur de classe impossible.')); return; }
       const updatedAt = new Date().toISOString();
-      client.publish(PROJECT_PREFIX + String(projectId), JSON.stringify({ open, updatedAt }), { qos: 1, retain: true }, (err) => {
+      publishAll(PROJECT_PREFIX + String(projectId), JSON.stringify({ open, updatedAt }), (err) => {
         if (!err) {
           state.projects[projectId] = { open, updatedAt };
           emit();
@@ -156,8 +202,9 @@ window.KleoLive = (() => {
   function publishTexts(texts, cb) {
     connect((ok) => {
       if (!ok) { cb?.(new Error('Connexion au serveur de classe impossible.')); return; }
-      client.publish(TEXTS_TOPIC, JSON.stringify(texts || {}), { qos: 1, retain: true }, (err) => {
-        if (!err) { state.texts = texts || {}; emit(); }
+      const stamped = { ...(texts || {}), __at: new Date().toISOString() };
+      publishAll(TEXTS_TOPIC, JSON.stringify(stamped), (err) => {
+        if (!err) { state.texts = stamped; state.textsAt = stamped.__at; emit(); }
         cb?.(err || null);
       });
     });
@@ -167,7 +214,7 @@ window.KleoLive = (() => {
     connect((ok) => {
       if (!ok) { cb?.(new Error('Connexion au serveur de classe impossible.')); return; }
       const payload = { ...(manifest || {}), updatedAt: new Date().toISOString() };
-      client.publish(STUDENTS_TOPIC, JSON.stringify(payload), { qos: 1, retain: true }, (err) => {
+      publishAll(STUDENTS_TOPIC, JSON.stringify(payload), (err) => {
         if (!err) { state.students = payload; emit(); }
         cb?.(err || null);
       });
@@ -191,7 +238,7 @@ window.KleoLive = (() => {
   function publishSession(session, code, cb) {    connect((ok) => {
       if (!ok) { cb?.(new Error('Connexion au serveur de classe impossible.')); return; }
       const payload = JSON.stringify({ ...session, liveCode: code, publishedAt: new Date().toISOString() });
-      client.publish(SESSION_PREFIX + code, payload, { qos: 1, retain: true }, (err) => cb?.(err || null));
+      publishAll(SESSION_PREFIX + code, payload, (err) => cb?.(err || null));
     });
   }
 
@@ -199,26 +246,28 @@ window.KleoLive = (() => {
     connect((ok) => {
       if (!ok) { cb?.(null); return; }
       const topic = SESSION_PREFIX + String(code || '').toUpperCase();
+      const targets = live();
       let done = false;
+      let pending = targets.length;
       const finish = (value) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        client.removeListener('message', handler);
-        client.unsubscribe(topic);
+        targets.forEach((c) => { c.removeListener('message', handler); try { c.unsubscribe(topic); } catch (e) {} });
         cb?.(value);
       };
       const handler = (t, payload) => {
         if (t !== topic) return;
         try {
           const data = JSON.parse(payload.toString());
-          if (!data || !Array.isArray(data.pages)) return finish(null);
-          finish(data);
-        } catch (e) { finish(null); }
+          if (data && Array.isArray(data.pages)) finish(data);
+        } catch (e) {}
       };
-      const timer = setTimeout(() => finish(null), 5000);
-      client.on('message', handler);
-      client.subscribe(topic, { qos: 1 }, (err) => { if (err) finish(null); });
+      const timer = setTimeout(() => finish(null), 6000);
+      targets.forEach((c) => {
+        c.on('message', handler);
+        c.subscribe(topic, { qos: 1 }, (err) => { if (err && --pending === 0) finish(null); });
+      });
     });
   }
 
