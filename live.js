@@ -67,6 +67,10 @@ window.KleoLive = (() => {
       client.subscribe(PROJECT_PREFIX + '+', { qos: 1 });
       client.subscribe(TEXTS_TOPIC, { qos: 1 });
       client.subscribe(STUDENTS_TOPIC, { qos: 1 });
+      // Pas d'état publié sur ce serveur : accès ouvert par défaut.
+      setTimeout(() => {
+        if (!state.known) { state.known = true; state.open = true; state.offline = false; emit(); applyGate(); }
+      }, 2500);
       connectWaiters.forEach((w) => w?.(true));
       connectWaiters = [];
       cb?.(true);
@@ -314,7 +318,7 @@ window.KleoLive = (() => {
       showGate();
       setTimeout(() => {
         if (!state.known) { state.known = true; state.open = false; state.offline = true; emit(); applyGate(); }
-      }, 8000);
+      }, 10000);
     }
     window.addEventListener('hashchange', applyGate);
     applyGate();
