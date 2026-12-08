@@ -9,7 +9,11 @@ window.KleoCorrection = (() => {
   'use strict';
 
   const DB = 'https://sync-3626f-default-rtdb.europe-west1.firebasedatabase.app';
-  const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+  const BROKERS = [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt',
+    'wss://test.mosquitto.org:8081/mqtt'
+  ];
   const HISTORY_KEY = 'clio_session_history';
   const POLL_MS = 20000;
 
@@ -229,20 +233,24 @@ window.KleoCorrection = (() => {
   function loadTextOverrides(topic, cb) {
     if (!topic || typeof mqtt === 'undefined') return;
     let done = false;
-    let client = null;
-    try {
-      client = mqtt.connect(BROKER, { clientId: 'clio-corr-' + Math.random().toString(16).slice(2), clean: true, connectTimeout: 6000, reconnectPeriod: 0 });
-    } catch (e) { return; }
-    const stop = () => { try { client.end(true); } catch (e) {} };
-    client.on('connect', () => client.subscribe(topic, { qos: 1 }));
-    client.on('message', (t, payload) => {
-      if (t !== topic || done) return;
-      done = true;
-      try { cb(JSON.parse(payload.toString()) || {}); } catch (e) {}
-      stop();
+    let best = null;
+    const clients = [];
+    const stop = () => clients.forEach((c) => { try { c.end(true); } catch (e) {} });
+    BROKERS.forEach((url) => {
+      let c;
+      try { c = mqtt.connect(url, { clientId: 'clio-corr-' + Math.random().toString(16).slice(2), clean: true, connectTimeout: 6000, reconnectPeriod: 0 }); } catch (e) { return; }
+      clients.push(c);
+      c.on('connect', () => c.subscribe(topic, { qos: 1 }));
+      c.on('message', (t, payload) => {
+        if (t !== topic || done) return;
+        try {
+          const data = JSON.parse(payload.toString()) || {};
+          if (!best || String(data.__at || '') > String(best.__at || '')) { best = data; cb(data); }
+        } catch (e) {}
+      });
+      c.on('error', () => {});
     });
-    client.on('error', () => {});
-    setTimeout(() => { if (!done) { done = true; stop(); } }, 8000);
+    setTimeout(() => { done = true; stop(); }, 8000);
   }
 
   function makeRegimesKit(C, M) {
