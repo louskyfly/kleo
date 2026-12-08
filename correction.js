@@ -9,7 +9,7 @@ window.KleoCorrection = (() => {
   'use strict';
 
   const DB = 'https://sync-3626f-default-rtdb.europe-west1.firebasedatabase.app';
-  const BROKER = 'wss://test.mosquitto.org:8081/mqtt';
+  const BROKER = 'wss://broker.emqx.io:8084/mqtt';
   const HISTORY_KEY = 'clio_session_history';
   const POLL_MS = 20000;
 

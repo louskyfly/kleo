@@ -5,7 +5,7 @@
 window.KleoLive = (() => {
   'use strict';
 
-  const BROKER = 'wss://test.mosquitto.org:8081/mqtt';
+  const BROKER = 'wss://broker.emqx.io:8084/mqtt';
   const ROOT = 'kleo/live/7d3f9a1c';
   const GATE_TOPIC = ROOT + '/gate';
   const SESSION_PREFIX = ROOT + '/session/';

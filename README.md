@@ -60,7 +60,7 @@ Les schémas de formulaire sont dans `data.js` (`SCHEMAS`), le rendu dans `slide
 ## Classe, verrou et QR
 
 - `live.js` gère la porte d'accès, la publication de séance et les QR.
-- Broker : `wss://test.mosquitto.org:8081/mqtt` (public, messages retenus).
+- Broker : `wss://broker.emqx.io:8081/mqtt` (public, messages retenus).
 - Sujet du verrou : `kleo/live/7d3f9a1c/gate` ; séances : `kleo/live/7d3f9a1c/session/<code>`.
 - Code professeur : `2026` (`TEACHER_CODE` dans `live.js`).
 - Publier une séance depuis `#/prof` crée un code à 5 caractères et un QR vers `#/join/<code>`.
