@@ -177,7 +177,7 @@ git branch -D gh-pages-deploy
 - **Tout est local** : les séances vivent dans le navigateur de l'appareil. Pas encore de compte ni de synchronisation.
 - **Pas encore d'IA** : les documents sont joints à la séance, mais Kléo ne les analyse pas. La trame est un point de départ à compléter.
 - **Lien de partage** : la séance entière est encodée dans l'URL. Elle peut être longue ; pour un partage fiable, préférer le fichier `.json`.
-- **Classe et QR** : le verrou et les séances publiées passent par un broker MQTT public (`test.mosquitto.org`). Internet est nécessaire ; ce n'est pas une sécurité forte.
+- **Classe et QR** : le verrou et les séances publiées passent par un broker MQTT public (`broker.emqx.io`). Internet est nécessaire ; ce n'est pas une sécurité forte.
 - **Dépôt de devoir simulé** : l'élève peut choisir un fichier, rien n'est envoyé à un serveur.
 - **Pas d'export PDF/SCORM** pour l'instant.
 
