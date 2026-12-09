@@ -110,7 +110,7 @@ window.KleoTools = (() => {
     const objs = topo.objects || {};
     const coll = objs.countries || objs.land;
     WORLD_PATHS = coll && coll.geometries
-      ? coll.geometries.map(geomD).filter(Boolean)
+      ? coll.geometries.map((g) => ({ d: geomD(g), name: (g.properties && g.properties.name) || '' })).filter((o) => o.d)
       : [];
     return WORLD_PATHS;
   }
@@ -152,6 +152,20 @@ window.KleoTools = (() => {
     quote: '« Une phrase que l’on retient. »'
   };
   const J = { doc: null, docId: 'libre', project: null, retour: '', selected: null, drag: null, saveTimer: 0 };
+  const J_HISTORY = [];
+  function jSnapshot() {
+    if (!J.doc) return;
+    J_HISTORY.push(JSON.stringify(J.doc));
+    if (J_HISTORY.length > 50) J_HISTORY.shift();
+  }
+  function jUndo() {
+    const last = J_HISTORY.pop();
+    if (!last) { toast('Rien à annuler.'); return; }
+    try { J.doc = JSON.parse(last); } catch (e) { return; }
+    J.selected = null;
+    jSaveSoon();
+    renderJournal();
+  }
 
   function jBlock(preset, x, y, w, h) {
     const p = J_PRESETS[preset] || J_PRESETS.body;
@@ -211,7 +225,7 @@ window.KleoTools = (() => {
       'left:' + b.x + '%', 'top:' + b.y + '%', 'width:' + b.w + '%',
       'z-index:' + (b.z || 1)
     ];
-    if (b.h) st.push('min-height:' + b.h + '%');
+    if (b.h) st.push((b.type === 'text' ? 'min-height:' : 'height:') + b.h + '%');
     if (b.type === 'text') {
       st.push('font-family:' + (b.font === 'display' ? 'var(--font-display)' : 'var(--font-ui)'));
       st.push('font-size:calc(' + b.size + ' * 0.13cqw)');
@@ -288,6 +302,7 @@ window.KleoTools = (() => {
       + '<button class="btn btn-ghost btn-sm" data-jact="export">Exporter</button>'
       + '<button class="btn btn-ghost btn-sm" data-jact="print">Imprimer</button>'
       + '<button class="btn btn-ghost btn-sm" data-jact="new">Nouveau</button>'
+      + '<button class="btn btn-ghost btn-sm" data-jact="undo">Annuler</button>'
       + '</div>'
       + '</header>'
       + '<div class="tool-group"><h2>Fond du journal</h2><div class="jt-bgs">'
@@ -326,6 +341,8 @@ window.KleoTools = (() => {
       + '</div></div>'
       + '</div>'
       + '</div>';
+    const selBlock = J.selected ? root.querySelector('[data-jblock="' + J.selected + '"]') : null;
+    if (selBlock) selBlock.classList.add('is-on');
     renderJInspector();
     jBindSide();
     jBindPointer();
@@ -385,6 +402,7 @@ window.KleoTools = (() => {
   }
 
   function jAdd(kind) {
+    jSnapshot();
     const page = $('#j-page');
     const ratio = page ? page.getBoundingClientRect().height / page.getBoundingClientRect().width : 1.414;
     let b;
@@ -409,6 +427,7 @@ window.KleoTools = (() => {
   }
 
   function jDelete(id) {
+    jSnapshot();
     J.doc.blocks = J.doc.blocks.filter((b) => b.id !== id);
     if (J.selected === id) J.selected = null;
     jSaveSoon();
@@ -418,12 +437,14 @@ window.KleoTools = (() => {
   function jMoveZ(id, dir) {
     const b = J.doc.blocks.find((x) => x.id === id);
     if (!b) return;
+    jSnapshot();
     b.z = clamp((b.z || 1) + dir, 0, 40);
     jSaveSoon();
     jApplyBlock(b);
   }
 
   function jDuplicate(id) {
+    jSnapshot();
     const b = J.doc.blocks.find((x) => x.id === id);
     if (!b) return;
     const copy = JSON.parse(JSON.stringify(b));
@@ -437,6 +458,7 @@ window.KleoTools = (() => {
   }
 
   function jSetPreset(id, preset) {
+    jSnapshot();
     const b = J.doc.blocks.find((x) => x.id === id);
     if (!b || !J_PRESETS[preset]) return;
     const p = J_PRESETS[preset];
@@ -467,6 +489,7 @@ window.KleoTools = (() => {
   }
 
   function jTemplate(name) {
+    jSnapshot();
     const project = J.project;
     const base = jDefault(project);
     if (name === 'magazine') {
@@ -534,6 +557,7 @@ window.KleoTools = (() => {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
+        jSnapshot();
         const src = String(reader.result || '');
         const img = new Image();
         img.onload = () => {
@@ -590,13 +614,14 @@ window.KleoTools = (() => {
       renderJInspector();
       const canMove = grip || !e.target.closest('.jt-text-inner');
       if (resize || canMove) {
+        jSnapshot();
         J.drag = {
           id, mode: resize ? 'resize' : 'move',
           sx: e.clientX, sy: e.clientY,
           x: b.x, y: b.y, w: b.w, h: b.h || 6,
           rect: page.getBoundingClientRect()
         };
-        el.setPointerCapture?.(e.pointerId);
+        try { el.setPointerCapture?.(e.pointerId); } catch (err) {}
         e.preventDefault();
       }
     });
@@ -609,7 +634,7 @@ window.KleoTools = (() => {
       const dy = (e.clientY - d.sy) / d.rect.height * 100;
       if (d.mode === 'move') {
         b.x = clamp(d.x + dx, 0, 100 - b.w);
-        b.y = clamp(d.y + dy, 0, 96);
+        b.y = clamp(d.y + dy, 0, 100 - Math.min(b.h || 6, 96));
       } else {
         b.w = clamp(d.w + dx, 6, 100 - b.x);
         b.h = clamp(d.h + dy, 2, 100 - b.y);
@@ -620,6 +645,9 @@ window.KleoTools = (() => {
       if (!J.drag) return;
       J.drag = null;
       jSaveSoon();
+    });
+    page.addEventListener('focusin', (e) => {
+      if (e.target.closest('.jt-text-inner')) jSnapshot();
     });
     page.addEventListener('input', (e) => {
       const inner = e.target.closest('.jt-text-inner');
@@ -642,7 +670,7 @@ window.KleoTools = (() => {
     if (!root) return;
     root.addEventListener('click', (e) => {
       const bg = e.target.closest('[data-jbg]');
-      if (bg) { J.doc.bg = bg.dataset.jbg; jSaveSoon(); renderJournal(); return; }
+      if (bg) { jSnapshot(); J.doc.bg = bg.dataset.jbg; jSaveSoon(); renderJournal(); return; }
       const add = e.target.closest('[data-jadd]');
       if (add) {
         const kind = add.dataset.jadd;
@@ -656,8 +684,10 @@ window.KleoTools = (() => {
       if (act) {
         const a = act.dataset.jact;
         if (a === 'save') { jSaveNow(); toast('Journal enregistré.'); }
+        if (a === 'undo') { jUndo(); }
         if (a === 'new') {
           if (!confirm('Créer un nouveau journal ? Le journal actuel sera remplacé.')) return;
+          jSnapshot();
           J.doc = jDefault(J.project);
           J.selected = null;
           jSaveNow();
@@ -690,7 +720,8 @@ window.KleoTools = (() => {
       if (['size', 'line', 'columns', 'spacing', 'opacity', 'radius'].includes(key)) value = Number(value);
       if (key === 'weight') value = inp.checked ? 700 : 400;
       if (key === 'preset') { jSetPreset(id, inp.value); return; }
-      if (key === 'color') { jSetColor(id, inp.value); return; }
+      if (key === 'color') { jSnapshot(); jSetColor(id, inp.value); return; }
+      jSnapshot();
       b[key] = value;
       jApplyBlock(b);
       jSaveSoon();
@@ -764,6 +795,16 @@ window.KleoTools = (() => {
     J.retour = parsed.retour || (J.project ? '#/ouvrir/' + encodeURIComponent(J.project.id) : '');
     jLoad();
     renderJournal();
+    if (!J.keysBound) {
+      J.keysBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (!document.querySelector('#screen-journal.is-active')) return;
+        if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
+        if (e.target.closest && e.target.closest('[contenteditable]')) return;
+        e.preventDefault();
+        jUndo();
+      });
+    }
   }
 
   /* ============================================================
@@ -772,6 +813,20 @@ window.KleoTools = (() => {
   const M_KEY = 'clio.carte.v1.';
   const M = { doc: null, docId: 'libre', project: null, retour: '', selected: null, tool: 'select', draft: null, drag: null, view: { x: 0, y: 0, w: 1000, h: 520 } };
   const M_COLORS = ['#b8542f', '#1e4a41', '#2e5e8c', '#d9a441', '#7a3b8f', '#c0392b', '#2c7a4b', '#111827'];
+  const M_HISTORY = [];
+  function mSnapshot() {
+    if (!M.doc) return;
+    M_HISTORY.push(JSON.stringify(M.doc));
+    if (M_HISTORY.length > 50) M_HISTORY.shift();
+  }
+  function mUndo() {
+    const last = M_HISTORY.pop();
+    if (!last) { toast('Rien à annuler.'); return; }
+    try { M.doc = JSON.parse(last); } catch (e) { return; }
+    M.selected = null;
+    mSaveSoon();
+    renderMap();
+  }
   const M_W = 1000;
   const M_H = 520;
 
@@ -786,6 +841,7 @@ window.KleoTools = (() => {
       ],
       zones: [],
       lines: [],
+      texts: [],
       legend: [
         { color: '#b8542f', label: 'Un lieu' },
         { color: '#2e5e8c', label: 'Une zone' }
@@ -798,6 +854,7 @@ window.KleoTools = (() => {
     M.doc = saved && Array.isArray(saved.points) ? saved : mDefault(M.project);
     if (!Array.isArray(M.doc.zones)) M.doc.zones = [];
     if (!Array.isArray(M.doc.lines)) M.doc.lines = [];
+    if (!Array.isArray(M.doc.texts)) M.doc.texts = [];
     if (!Array.isArray(M.doc.legend)) M.doc.legend = [];
     M.selected = null;
   }
@@ -816,7 +873,7 @@ window.KleoTools = (() => {
   }
   function mSelected() {
     if (!M.doc || !M.selected) return null;
-    const all = [...M.doc.points, ...M.doc.zones, ...M.doc.lines];
+    const all = [...M.doc.points, ...M.doc.zones, ...M.doc.lines, ...(M.doc.texts || [])];
     return all.find((x) => x.id === M.selected) || null;
   }
   function mZoneCenter(z) {
@@ -842,18 +899,22 @@ window.KleoTools = (() => {
   }
 
   function mWorldHTML() {
-    return worldPaths().map((d, i) => '<path d="' + d + '" class="mt-country' + (i % 3 === 0 ? ' alt' : '') + '"/>').join('');
+    return worldPaths().map((o, i) => '<path d="' + o.d + '" class="mt-country' + (i % 3 === 0 ? ' alt' : '') + '" data-country="' + esc(o.name) + '"><title>' + esc(o.name) + '</title></path>').join('');
   }
 
   function mPointHTML(p) {
     const label = p.label || 'Point';
     const size = p.size || 9;
     const w = Math.max(34, label.length * 6.4 + 14);
+    const flipX = p.x + size + 10 + w > M_W;
+    const below = p.y < 18;
+    const lx = flipX ? -(size + 3) - w : (size + 3);
+    const ly = below ? size + 2 : -10;
     return '<g class="mt-point" data-mpoint="' + p.id + '" transform="translate(' + p.x + ',' + p.y + ')">'
       + (p.desc ? '<title>' + esc(p.desc) + '</title>' : '')
       + '<circle r="' + size + '" fill="' + esc(p.color) + '" class="mt-dot"/>'
-      + '<rect x="' + (size + 3) + '" y="-10" width="' + w + '" height="20" rx="5" class="mt-label-bg"/>'
-      + '<text x="' + (size + 10) + '" y="4" class="mt-label">' + esc(label) + '</text>'
+      + '<rect x="' + lx + '" y="' + ly + '" width="' + w + '" height="20" rx="5" class="mt-label-bg"/>'
+      + '<text x="' + (lx + 7) + '" y="' + (ly + 14) + '" class="mt-label">' + esc(label) + '</text>'
       + '</g>';
   }
   function mZoneHTML(z) {
@@ -869,10 +930,17 @@ window.KleoTools = (() => {
     const mx = (l.x1 + l.x2) / 2;
     const my = (l.y1 + l.y2) / 2;
     return '<g class="mt-line" data-mline="' + l.id + '">'
+      + '<line x1="' + l.x1 + '" y1="' + l.y1 + '" x2="' + l.x2 + '" y2="' + l.y2 + '" class="mt-line-hit"/>'
       + '<line x1="' + l.x1 + '" y1="' + l.y1 + '" x2="' + l.x2 + '" y2="' + l.y2 + '" stroke="' + esc(l.color) + '" stroke-width="' + (l.width || 2.4) + '" ' + (l.dashed ? 'stroke-dasharray="7 5"' : '') + ' marker-end="url(#m-arrow)"/>'
       + (l.label ? '<text x="' + mx + '" y="' + (my - 6) + '" class="mt-line-label">' + esc(l.label) + '</text>' : '')
       + '</g>';
   }
+  function mTextHTML(t) {
+    return '<g class="mt-text" data-mtext="' + t.id + '" transform="translate(' + t.x + ',' + t.y + ')">'
+      + '<text font-size="' + (t.size || 18) + '" fill="' + esc(t.color || '#152420') + '">' + esc(t.text || 'Texte') + '</text>'
+      + '</g>';
+  }
+
   function mLegendHTML() {
     const entries = M.doc.legend || [];
     if (!entries.length) return '';
@@ -892,21 +960,31 @@ window.KleoTools = (() => {
       + '</g>';
   }
 
+  function mHandleCircle(x, y, kind, extra, title, move) {
+    return '<g data-mhandle="' + kind + '"' + (extra || '') + '>'
+      + '<title>' + title + '</title>'
+      + '<circle cx="' + x + '" cy="' + y + '" r="16" class="mt-handle-hit"/>'
+      + '<circle cx="' + x + '" cy="' + y + '" r="' + (move ? 7 : 6) + '" class="mt-handle' + (move ? ' mt-handle-move' : '') + '"/>'
+      + '</g>';
+  }
+
   function mHandlesHTML() {
     const sel = mSelected();
     if (!sel) return '';
     const h = [];
-    if (sel.x != null) {
+    if (sel.text != null) {
+      h.push(mHandleCircle(sel.x, sel.y - (sel.size || 18) - 8, 'text-move', '', 'Déplacer le texte', true));
+    } else if (sel.x != null) {
       const s = sel.size || 9;
-      h.push('<circle class="mt-handle" data-mhandle="point-size" cx="' + (sel.x + s + 9) + '" cy="' + (sel.y + s + 9) + '" r="6"><title>Taille</title></circle>');
+      h.push(mHandleCircle(sel.x + s + 10, sel.y + s + 10, 'point-size', '', 'Redimensionner'));
     } else if (sel.points) {
-      sel.points.forEach((p, i) => h.push('<circle class="mt-handle" data-mhandle="zone-vertex" data-index="' + i + '" cx="' + p.x + '" cy="' + p.y + '" r="5.5"><title>Sommet</title></circle>'));
+      sel.points.forEach((p, i) => h.push(mHandleCircle(p.x, p.y, 'zone-vertex', ' data-index="' + i + '"', 'Sommet')));
       const c = mZoneCenter(sel);
-      h.push('<circle class="mt-handle mt-handle-move" data-mhandle="zone-move" cx="' + c.x + '" cy="' + c.y + '" r="7"><title>Déplacer la zone</title></circle>');
+      h.push(mHandleCircle(c.x, c.y, 'zone-move', '', 'Déplacer la zone', true));
     } else if (sel.x1 != null) {
-      h.push('<circle class="mt-handle" data-mhandle="line-start" cx="' + sel.x1 + '" cy="' + sel.y1 + '" r="6"><title>Début</title></circle>');
-      h.push('<circle class="mt-handle" data-mhandle="line-end" cx="' + sel.x2 + '" cy="' + sel.y2 + '" r="6"><title>Fin</title></circle>');
-      h.push('<circle class="mt-handle mt-handle-move" data-mhandle="line-move" cx="' + ((sel.x1 + sel.x2) / 2) + '" cy="' + ((sel.y1 + sel.y2) / 2) + '" r="6.5"><title>Déplacer</title></circle>');
+      h.push(mHandleCircle(sel.x1, sel.y1, 'line-start', '', 'Début'));
+      h.push(mHandleCircle(sel.x2, sel.y2, 'line-end', '', 'Fin'));
+      h.push(mHandleCircle((sel.x1 + sel.x2) / 2, (sel.y1 + sel.y2) / 2, 'line-move', '', 'Déplacer', true));
     }
     return h.length ? '<g id="m-handles">' + h.join('') + '</g>' : '';
   }
@@ -930,22 +1008,28 @@ window.KleoTools = (() => {
     const root = old.cloneNode(false);
     old.replaceWith(root);
     const doc = M.doc;
-    const toolName = { select: 'Sélection', point: 'Point', zone: 'Zone', line: 'Flèche', pan: 'Déplacer' }[M.tool] || 'Sélection';
+    const toolName = { select: 'Sélection', point: 'Point', zone: 'Zone', line: 'Flèche', text: 'Texte', pan: 'Déplacer' }[M.tool] || 'Sélection';
     root.innerHTML = ''
       + '<div class="mt-layout">'
       + '<div class="mt-stage-full">'
       + '<div class="tool-stage-bar"><span class="mt-stage-mode">' + (doc.mode === 'image' ? 'Fond importé' : 'Planisphère') + '</span><span id="m-save-state">Enregistré sur cet appareil</span></div>'
       + '<div class="mt-scroll"><svg id="m-svg" viewBox="' + M.view.x + ' ' + M.view.y + ' ' + M.view.w + ' ' + M.view.h + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Carte interactive">'
-      + '<defs><marker id="m-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>'
-      + '<rect x="0" y="0" width="' + M_W + '" height="' + M_H + '" class="mt-ocean"/>'
+      + '<defs><radialGradient id="m-ocean-grad" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#eef5fa"/><stop offset=".55" stop-color="#dcebf4"/><stop offset="1" stop-color="#c6dcea"/></radialGradient><marker id="m-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>'
+      + '<rect x="0" y="0" width="' + M_W + '" height="' + M_H + '" class="mt-ocean" style="fill:url(#m-ocean-grad)"/>'
       + (doc.mode === 'image' && doc.bg ? '<image href="' + esc(doc.bg) + '" x="0" y="0" width="' + M_W + '" height="' + M_H + '" preserveAspectRatio="xMidYMid slice"/>' : '<g id="m-world">' + mWorldHTML() + '</g><g id="m-graticule">' + mGraticule() + '</g>')
       + '<g id="m-zones">' + doc.zones.map(mZoneHTML).join('') + '</g>'
       + '<g id="m-lines">' + doc.lines.map(mLineHTML).join('') + '</g>'
       + '<g id="m-points">' + doc.points.map(mPointHTML).join('') + '</g>'
+      + '<g id="m-texts">' + (doc.texts || []).map(mTextHTML).join('') + '</g>'
       + '<g id="m-legend">' + mLegendHTML() + '</g>'
       + (M.draft ? '<g id="m-draft">' + mDraftHTML() + '</g>' : '')
       + mHandlesHTML()
-      + '</svg></div>'
+      + '</svg>'
+      + '<div class="mt-zoom">'
+      + '<button type="button" data-mzoom="in" aria-label="Zoom avant">+</button>'
+      + '<button type="button" data-mzoom="out" aria-label="Zoom arrière">−</button>'
+      + '<button type="button" data-mzoom="reset" aria-label="Recentrer">⌂</button>'
+      + '</div></div>'
       + '<p class="mt-hint">Clique un élément pour le sélectionner : glisse-le pour le déplacer, utilise les poignées pour le redimensionner. La molette zoome.</p>'
       + '</div>'
       + '<div class="mt-panel">'
@@ -956,13 +1040,15 @@ window.KleoTools = (() => {
       + '<div class="tool-bar">'
       + '<button class="btn btn-primary btn-sm" data-mact="save">Enregistrer</button>'
       + '<button class="btn btn-ghost btn-sm" data-mact="export">Exporter</button>'
+      + '<button class="btn btn-ghost btn-sm" data-mact="png">Image PNG</button>'
+      + '<button class="btn btn-ghost btn-sm" data-mact="undo">Annuler</button>'
       + '<button class="btn btn-ghost btn-sm" data-mact="print">Imprimer</button>'
       + '<button class="btn btn-ghost btn-sm" data-mact="new">Nouvelle carte</button>'
       + '</div>'
       + (M.retour ? '<a class="btn btn-ghost btn-sm" href="' + esc(M.retour) + '"><svg class="ico"><use href="#i-arrow-left"/></svg>Retour à l’activité</a>' : '')
       + '</section>'
       + '<section class="mt-panel-card"><h2>Outil</h2><div class="mt-tools">'
-      + [['select', 'Sélection'], ['point', 'Point'], ['zone', 'Zone'], ['line', 'Flèche'], ['pan', 'Déplacer']].map(([k, label]) => '<button type="button" class="mt-tool' + (M.tool === k ? ' is-on' : '') + '" data-mtool="' + k + '">' + label + '</button>').join('')
+      + [['select', 'Sélection'], ['point', 'Point'], ['zone', 'Zone'], ['line', 'Flèche'], ['text', 'Texte'], ['pan', 'Déplacer']].map(([k, label]) => '<button type="button" class="mt-tool' + (M.tool === k ? ' is-on' : '') + '" data-mtool="' + k + '">' + label + '</button>').join('')
       + '</div><p class="meta tiny">Outil : ' + toolName + (M.draft ? ' · clique pour fermer' : '') + '</p></section>'
       + '<section class="mt-panel-card"><h2>Fond</h2><div class="tool-bar">'
       + '<button class="btn btn-ghost btn-sm' + (doc.mode === 'planisphere' ? ' is-on' : '') + '" data-mm="planisphere">Planisphère</button>'
@@ -1005,6 +1091,7 @@ window.KleoTools = (() => {
     M.doc.points.forEach((p) => rows.push({ id: p.id, type: 'Point', color: p.color, label: p.label || 'Point' }));
     M.doc.zones.forEach((z) => rows.push({ id: z.id, type: 'Zone', color: z.color, label: z.label || 'Zone' }));
     M.doc.lines.forEach((l) => rows.push({ id: l.id, type: 'Flèche', color: l.color, label: l.label || 'Flèche' }));
+    (M.doc.texts || []).forEach((t) => rows.push({ id: t.id, type: 'Texte', color: t.color || '#152420', label: t.text || 'Texte' }));
     box.innerHTML = rows.length
       ? rows.map((r) => '<div class="mt-el-row' + (M.selected === r.id ? ' is-on' : '') + '" data-mselect="' + r.id + '">'
         + '<span class="mt-el-dot" style="background:' + esc(r.color) + '"></span>'
@@ -1032,6 +1119,16 @@ window.KleoTools = (() => {
     const sel = mSelected();
     if (!sel) {
       box.innerHTML = '<h2>Réglages</h2><p class="meta">Clique un élément sur la carte ou dans la liste. Ses réglages apparaissent ici : couleur, taille, texte, position.</p>';
+      return;
+    }
+    if (sel.text != null) {
+      box.innerHTML = '<h2>Texte</h2>'
+        + '<label class="tool-field">Contenu<textarea rows="3" data-mset="text">' + esc(sel.text || '') + '</textarea></label>'
+        + '<div class="tool-row"><label>Couleur<input type="color" data-mset="color" value="' + esc(sel.color || '#152420') + '"></label>'
+        + '<label>Taille <output data-mout="size">' + (sel.size || 18) + '</output><input type="range" min="8" max="72" step="1" data-mset="size" value="' + (sel.size || 18) + '"></label></div>'
+        + '<div class="tool-row"><label>X<input type="number" min="0" max="1000" step="1" data-mset="x" value="' + Math.round(sel.x) + '"></label>'
+        + '<label>Y<input type="number" min="0" max="520" step="1" data-mset="y" value="' + Math.round(sel.y) + '"></label></div>'
+        + '<button class="btn btn-ghost btn-sm is-danger" data-mact="del">Supprimer le texte</button>';
       return;
     }
     if (sel.x != null) {
@@ -1080,6 +1177,7 @@ window.KleoTools = (() => {
   }
 
   function mAddPoint(x, y) {
+    mSnapshot();
     const n = M.doc.points.length + 1;
     const p = { id: uid('p'), x, y, label: 'Point ' + n, desc: '', color: M_COLORS[(n - 1) % M_COLORS.length], size: 9 };
     M.doc.points.push(p);
@@ -1089,8 +1187,23 @@ window.KleoTools = (() => {
     renderMap();
   }
 
+  function mAddText(x, y) {
+    mSnapshot();
+    const t = { id: uid('t'), x, y, text: 'Texte', size: 18, color: '#152420' };
+    M.doc.texts.push(t);
+    M.selected = t.id;
+    M.tool = 'select';
+    mSaveSoon();
+    renderMap();
+    setTimeout(() => {
+      const ta = document.querySelector('[data-mset="text"]');
+      if (ta) { ta.focus(); ta.select(); }
+    }, 60);
+  }
+
   function mCloseZone() {
     if (!M.draft || M.draft.points.length < 3) { toast('Ajoute au moins trois points.'); return; }
+    mSnapshot();
     const z = {
       id: uid('z'), label: 'Zone', color: M_COLORS[(M.doc.zones.length + 2) % M_COLORS.length],
       opacity: .22, points: M.draft.points.slice()
@@ -1105,9 +1218,11 @@ window.KleoTools = (() => {
 
   function mDelete(id) {
     if (!id) return;
+    mSnapshot();
     M.doc.points = M.doc.points.filter((x) => x.id !== id);
     M.doc.zones = M.doc.zones.filter((x) => x.id !== id);
     M.doc.lines = M.doc.lines.filter((x) => x.id !== id);
+    M.doc.texts = (M.doc.texts || []).filter((x) => x.id !== id);
     if (M.selected === id) M.selected = null;
     mSaveSoon();
     renderMap();
@@ -1116,6 +1231,15 @@ window.KleoTools = (() => {
   function mUpdateElement(sel) {
     const svg = $('#m-svg');
     if (!svg || !sel) return;
+    if (sel.text != null) {
+      const g = svg.querySelector('[data-mtext="' + sel.id + '"]');
+      if (g) {
+        g.setAttribute('transform', 'translate(' + sel.x + ',' + sel.y + ')');
+        const t = g.querySelector('text');
+        if (t) { t.textContent = sel.text || ''; t.setAttribute('font-size', sel.size || 18); t.setAttribute('fill', sel.color || '#152420'); }
+      }
+      return;
+    }
     if (sel.x != null) {
       const g = svg.querySelector('[data-mpoint="' + sel.id + '"]');
       if (g) {
@@ -1176,11 +1300,12 @@ window.KleoTools = (() => {
       const handle = e.target.closest('[data-mhandle]');
       const sel0 = mSelected();
       if (handle && sel0) {
+        mSnapshot();
         M.drag = {
           type: 'handle', kind: handle.dataset.mhandle, index: Number(handle.dataset.index || 0),
           id: sel0.id, start: mToBase(e), base: JSON.parse(JSON.stringify(sel0))
         };
-        svg.setPointerCapture?.(e.pointerId);
+        try { svg.setPointerCapture?.(e.pointerId); } catch (err) {}
         e.preventDefault();
         return;
       }
@@ -1189,8 +1314,9 @@ window.KleoTools = (() => {
         M.selected = pointEl.dataset.mpoint;
         const p = M.doc.points.find((x) => x.id === M.selected);
         if (p) {
+          mSnapshot();
           M.drag = { type: 'point', id: p.id, start: mToBase(e), base: { x: p.x, y: p.y } };
-          svg.setPointerCapture?.(e.pointerId);
+          try { svg.setPointerCapture?.(e.pointerId); } catch (err) {}
           e.preventDefault();
         }
         mRenderHandles();
@@ -1202,8 +1328,9 @@ window.KleoTools = (() => {
         M.selected = zoneEl.dataset.mzone;
         const z = M.doc.zones.find((x) => x.id === M.selected);
         if (z) {
+          mSnapshot();
           M.drag = { type: 'zone', id: z.id, start: mToBase(e), base: JSON.parse(JSON.stringify(z)) };
-          svg.setPointerCapture?.(e.pointerId);
+          try { svg.setPointerCapture?.(e.pointerId); } catch (err) {}
           e.preventDefault();
         }
         mRenderHandles();
@@ -1215,8 +1342,23 @@ window.KleoTools = (() => {
         M.selected = lineEl.dataset.mline;
         const l = M.doc.lines.find((x) => x.id === M.selected);
         if (l) {
+          mSnapshot();
           M.drag = { type: 'line', id: l.id, start: mToBase(e), base: { x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 } };
-          svg.setPointerCapture?.(e.pointerId);
+          try { svg.setPointerCapture?.(e.pointerId); } catch (err) {}
+          e.preventDefault();
+        }
+        mRenderHandles();
+        renderMInspector(); renderMElements();
+        return;
+      }
+      const textEl = e.target.closest('[data-mtext]');
+      if (textEl) {
+        M.selected = textEl.dataset.mtext;
+        const t = M.doc.texts.find((x) => x.id === M.selected);
+        if (t) {
+          mSnapshot();
+          M.drag = { type: 'text', id: t.id, start: mToBase(e), base: { x: t.x, y: t.y } };
+          try { svg.setPointerCapture?.(e.pointerId); } catch (err) {}
           e.preventDefault();
         }
         mRenderHandles();
@@ -1226,11 +1368,12 @@ window.KleoTools = (() => {
       const base = mToBase(e);
       if (M.tool === 'pan') {
         M.drag = { type: 'pan', sx: e.clientX, sy: e.clientY, vx: M.view.x, vy: M.view.y, rect: svg.getBoundingClientRect() };
-        svg.setPointerCapture?.(e.pointerId);
+        try { svg.setPointerCapture?.(e.pointerId); } catch (err) {}
         e.preventDefault();
         return;
       }
       if (M.tool === 'point') { mAddPoint(base.x, base.y); return; }
+      if (M.tool === 'text') { mAddText(base.x, base.y); return; }
       if (M.tool === 'zone') {
         if (!M.draft) M.draft = { type: 'zone', points: [] };
         M.draft.points.push({ x: base.x, y: base.y });
@@ -1293,6 +1436,14 @@ window.KleoTools = (() => {
         l.x1 = d.base.x1 + bx; l.y1 = d.base.y1 + by;
         l.x2 = d.base.x2 + bx; l.y2 = d.base.y2 + by;
         mUpdateElement(l); mRenderHandles();
+        return;
+      }
+      if (d.type === 'text') {
+        const t = M.doc.texts.find((x) => x.id === d.id);
+        if (!t) return;
+        t.x = clamp(d.base.x + (base.x - d.start.x), 0, M_W - 20);
+        t.y = clamp(d.base.y + (base.y - d.start.y), (t.size || 18), M_H - 4);
+        mUpdateElement(t); mRenderHandles();
         return;
       }
       if (d.type === 'handle') {
@@ -1374,6 +1525,7 @@ window.KleoTools = (() => {
       if (selRow) { M.selected = selRow.dataset.mselect; renderMap(); return; }
       const lgDel = e.target.closest('[data-mlegend-del]');
       if (lgDel) {
+        mSnapshot();
         M.doc.legend.splice(Number(lgDel.dataset.mlegendDel), 1);
         mSaveSoon(); renderMap(); return;
       }
@@ -1381,8 +1533,11 @@ window.KleoTools = (() => {
       if (act) {
         const a = act.dataset.mact;
         if (a === 'save') { mSaveNow(); toast('Carte enregistrée.'); }
+        if (a === 'undo') { mUndo(); }
+        if (a === 'png') { mapPng(); }
         if (a === 'new') {
           if (!confirm('Créer une nouvelle carte ? La carte actuelle sera remplacée.')) return;
+          mSnapshot();
           M.doc = mDefault(M.project);
           M.selected = null;
           mSaveNow();
@@ -1402,6 +1557,7 @@ window.KleoTools = (() => {
         if (a === 'cancel-draft') { M.draft = null; renderMap(); }
         if (a === 'clear-all') {
           if (!confirm('Effacer tous les points, zones et flèches de la carte ?')) return;
+          mSnapshot();
           M.doc.points = []; M.doc.zones = []; M.doc.lines = []; M.selected = null;
           mSaveSoon(); renderMap();
         }
@@ -1413,6 +1569,7 @@ window.KleoTools = (() => {
         }
         if (a === 'add-legend') {
           const label = ($('#m-legend-label')?.value || '').trim();
+          mSnapshot();
           const color = $('#m-legend-color')?.value || '#b8542f';
           if (!label) return;
           M.doc.legend.push({ color, label });
@@ -1423,6 +1580,9 @@ window.KleoTools = (() => {
       }
     });
 
+    root.addEventListener('focusin', (e) => {
+      if (e.target.closest('[data-mset]')) mSnapshot();
+    });
     root.addEventListener('input', (e) => {
       const lg = e.target.closest('[data-mlegend]');
       if (lg) {
@@ -1477,6 +1637,7 @@ window.KleoTools = (() => {
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
+          mSnapshot();
           M.doc.bg = String(reader.result || '');
           M.doc.mode = 'image';
           mSaveSoon();
@@ -1487,27 +1648,29 @@ window.KleoTools = (() => {
     }
   }
 
+  const MAP_SVG_CSS = `
+    .mt-ocean{fill:#dfeaf2}
+    .mt-country{fill:#e9e2cf;stroke:#cfc6ae;stroke-width:.6}
+    .mt-country.alt{fill:#e4dcc6}
+    .mt-grid{stroke:rgba(30,74,65,.16);stroke-width:.7}
+    .mt-grid.is-main{stroke:rgba(30,74,65,.35);stroke-width:1.2}
+    .mt-dot{stroke:#fff;stroke-width:2}
+    .mt-label-bg{fill:rgba(255,255,255,.92);stroke:rgba(0,0,0,.08)}
+    .mt-label{font:600 10px Inter,sans-serif;fill:#152420}
+    .mt-zone-label,.mt-line-label{font:700 12px Inter,sans-serif;fill:#152420;paint-order:stroke;stroke:#fff;stroke-width:3px}
+    .mt-legend-bg{fill:rgba(255,255,255,.94);stroke:rgba(0,0,0,.15)}
+    .mt-legend-title{font:700 10px Inter,sans-serif;fill:#152420;letter-spacing:.08em;text-transform:uppercase}
+    .mt-legend-item{font:500 10.5px Inter,sans-serif;fill:#152420}
+    .mt-text text{font-family:Inter,sans-serif}
+  `;
+
   function mapCSS() {
     return `
       *{box-sizing:border-box}
       body{margin:0;background:#e9e3d6;font-family:Inter,sans-serif;display:flex;justify-content:center;padding:24px}
       .mt-wrap{width:100%;max-width:1100px;background:#f7f2e7;box-shadow:0 20px 60px rgba(0,0,0,.15)}
       svg{display:block;width:100%;height:auto}
-      .mt-ocean{fill:#dfeaf2}
-      .mt-country{fill:#e9e2cf;stroke:#cfc6ae;stroke-width:.6}
-      .mt-country.alt{fill:#e4dcc6}
-      .mt-grid{stroke:rgba(30,74,65,.16);stroke-width:.7}
-      .mt-grid.is-main{stroke:rgba(30,74,65,.35);stroke-width:1.2}
-      .mt-dot{stroke:#fff;stroke-width:2}
-      .mt-label-bg{fill:rgba(255,255,255,.92);stroke:rgba(0,0,0,.08)}
-      .mt-label{font:600 10px Inter,sans-serif;fill:#152420}
-      .mt-zone-label,.mt-line-label{font:700 12px Inter,sans-serif;fill:#152420;paint-order:stroke;stroke:#fff;stroke-width:3px}
-      .mt-legend-bg{fill:rgba(255,255,255,.94);stroke:rgba(0,0,0,.15)}
-      .mt-legend-title{font:700 10px Inter,sans-serif;fill:#152420;letter-spacing:.08em;text-transform:uppercase}
-      .mt-legend-item{font:500 10.5px Inter,sans-serif;fill:#152420}
-      .mt-draft-zone{fill:rgba(46,94,140,.2);stroke:#2e5e8c;stroke-width:2;stroke-dasharray:6 4}
-      .mt-draft-dot{fill:#2e5e8c}
-      .mt-draft-line{stroke:#b8542f;stroke-width:2;stroke-dasharray:6 4}
+      ${MAP_SVG_CSS}
     `;
   }
 
@@ -1522,7 +1685,51 @@ window.KleoTools = (() => {
       + '<style>' + mapCSS() + '</style></head><body><div class="mt-wrap">' + clone.outerHTML + '</div></body></html>';
   }
 
+  function mapPng() {
+    const svg = $('#m-svg');
+    if (!svg) return;
+    const clone = svg.cloneNode(true);
+    clone.querySelectorAll('#m-draft, #m-handles').forEach((n) => n.remove());
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    style.textContent = MAP_SVG_CSS;
+    clone.insertBefore(style, clone.firstChild);
+    const data = new XMLSerializer().serializeToString(clone);
+    const url = URL.createObjectURL(new Blob([data], { type: 'image/svg+xml;charset=utf-8' }));
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 2000;
+      canvas.height = 1040;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((blob) => {
+        if (!blob) { toast('Export PNG impossible.'); return; }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'carte-' + M.docId + '.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        toast('Image PNG prête.');
+      }, 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('Export PNG impossible.'); };
+    img.src = url;
+  }
+
   function mountMap(arg) {
+    if (!M.keysBound) {
+      M.keysBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (!document.querySelector('#screen-carte.is-active')) return;
+        if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); mUndo(); return; }
+        if ((e.key === 'Delete' || e.key === 'Backspace') && M.selected) { e.preventDefault(); mDelete(M.selected); }
+      });
+    }
     const parsed = parseArg(arg);
     M.docId = parsed.id || 'libre';
     M.project = projectById(parsed.id);
