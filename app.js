@@ -16,9 +16,9 @@
   const LIBRARY_ONLY = true;
   const LIBRARY_LEVELS = ['6e', '5e', '4e', '3e'];
   const LIBRARY_SUBJECTS = [
-    { id: 'histoire', label: 'Histoire', icon: 'i-column', art: 'assets/histoire-pyramides.svg', line: 'Enquêtes, contrôles et parcours sur les périodes du programme.' },
-    { id: 'geo', label: 'Géographie', icon: 'i-planet', art: 'assets/geo-hemisphere.svg', line: 'Territoires, cartes et enjeux du monde d’aujourd’hui.' },
-    { id: 'emc', label: 'EMC', icon: 'i-users', art: 'assets/emc-justice.svg', line: 'Débats, rôles et décisions pour vivre ensemble.' }
+    { id: 'histoire', label: 'Histoire', icon: 'i-column', art: 'assets/histoire-pyramides.svg?v=20261210d', line: 'Enquêtes, contrôles et parcours sur les périodes du programme.' },
+    { id: 'geo', label: 'Géographie', icon: 'i-planet', art: 'assets/geo-hemisphere.svg?v=20261210d', line: 'Territoires, cartes et enjeux du monde d’aujourd’hui.' },
+    { id: 'emc', label: 'EMC', icon: 'i-users', art: 'assets/emc-justice.svg?v=20261210d', line: 'Débats, rôles et décisions pour vivre ensemble.' }
   ];
   const STUDENT_LEVELS = [
     { id: '6e', label: '6e' },
