@@ -216,6 +216,7 @@
     if (resetTexts) {
       resetTexts.addEventListener('click', () => {
         textOverrides = {};
+        saveTextOverrides();
         if (window.KleoLive) KleoLive.publishTexts({}, (err) => {
           if (err) toast('Connexion impossible.');
         });
@@ -257,6 +258,22 @@
   let textOverrides = {};
   let lastTextsJson = '';
   let textsTimer = null;
+  const TEXTS_KEY = 'clio_text_overrides';
+  function loadTextOverrides() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(TEXTS_KEY) || '{}');
+      if (raw && typeof raw === 'object') {
+        textOverrides = {};
+        Object.entries(raw).forEach(([k, v]) => { if (!k.startsWith('__')) textOverrides[k] = v; });
+      }
+    } catch (e) { textOverrides = {}; }
+  }
+  function saveTextOverrides() {
+    try {
+      if (Object.keys(textOverrides).length) localStorage.setItem(TEXTS_KEY, JSON.stringify(textOverrides));
+      else localStorage.removeItem(TEXTS_KEY);
+    } catch (e) {}
+  }
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -389,6 +406,28 @@
   function projectCard(rawProject) {
     const p = LIBRARY_ONLY ? projectView(rawProject) : rawProject;
     const subject = (D.SUBJECTS[p.subject] || D.SUBJECTS.histoire).label;
+    if (LIBRARY_ONLY && rawProject.demo) {
+      return `<article class="project-card project-card-demo">
+        <div class="project-cover">
+          <img src="${esc(p.cover)}" alt="Aperçu de ${esc(p.title)}" loading="lazy">
+          <span class="project-badge project-badge-demo">Exemple fictif</span>
+        </div>
+        <div class="project-body">
+          <div class="badge-row">
+            <span class="badge badge-terre">${esc(subject)} · ${esc(p.level)}</span>
+            <span class="badge">${p.duration} min</span>
+            <span class="badge badge-demo">Fictive</span>
+          </div>
+          <h3>${esc(p.title)}</h3>
+          <p class="project-sub">${esc(p.subtitle)}</p>
+          <p class="project-desc">${esc(p.description)}</p>
+          <div class="project-tags">${(p.tags || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>
+          <div class="project-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-project-open="${esc(p.id)}"><svg class="ico"><use href="#i-layers"/></svg>Voir la fiche</button>
+          </div>
+        </div>
+      </article>`;
+    }
     const coverInner = `
         <img src="${esc(p.cover)}" alt="Aperçu de ${esc(p.title)}" loading="lazy">
         <span class="project-badge">Expérience interactive</span>
@@ -474,8 +513,9 @@
   function renderLibrarySections() {
     const mount = $('#subject-sections');
     if (!mount) return;
-    const all = D.PROJECTS || [];
-    mount.innerHTML = LIBRARY_SUBJECTS.map((subject) => {
+    const all = (D.PROJECTS || []).filter((project) => !project.demo);
+    const demos = (D.PROJECTS || []).filter((project) => project.demo);
+    const blocks = LIBRARY_SUBJECTS.map((subject) => {
       const list = all.filter((project) => (project.subject || 'histoire') === subject.id);
       const filter = subjectFilters[subject.id] || 'all';
       const visible = filter === 'all' ? list : list.filter((project) => project.level === filter);
@@ -498,11 +538,38 @@
         <div class="level-folders">${levelTiles(list, subject.id)}</div>
         <div class="project-grid">${cards}</div>
       </section>`;
-    }).join('');
+    });
+    if (demos.length) {
+      blocks.push(`<section class="subject-block subject-demos">
+        <header class="subject-head">
+          <span class="subject-icon" aria-hidden="true"><svg class="ico"><use href="#i-spark"/></svg></span>
+          <div class="subject-copy">
+            <h2>Exemples fictifs</h2>
+            <p>Des exemples inventés pour remplir la bibliothèque. Ils ne correspondent à aucune activité réelle et ne sont pas accessibles aux élèves.</p>
+          </div>
+          <span class="subject-count">${demos.length} exemples</span>
+        </header>
+        <div class="project-grid">${demos.map(projectCard).join('')}</div>
+      </section>`);
+    }
+    mount.innerHTML = blocks.join('');
   }
 
   function renderProjects() {
     const all = D.PROJECTS || [];
+    const editing = editTexts || editTextsFor;
+    const editBar = $('#text-edit-bar');
+    if (editBar) {
+      editBar.innerHTML = editing
+        ? `<div class="text-edit-bar">
+             <span><strong>Édition des textes</strong> · clique sur un titre, un sous-titre ou une description. Le fonctionnement et la structure des activités ne sont pas touchés.</span>
+             <div class="text-edit-actions">
+               <button type="button" class="btn btn-ghost btn-sm" data-text-reset><svg class="ico"><use href="#i-close"/></svg>Rétablir les textes d’origine</button>
+               <button type="button" class="btn btn-primary btn-sm" data-text-done><svg class="ico"><use href="#i-check"/></svg>Terminer</button>
+             </div>
+           </div>`
+        : '';
+    }
     const section = $('#projects-section');
     if (section) section.style.display = all.length ? '' : 'none';
     if (LIBRARY_ONLY) {
@@ -854,7 +921,7 @@
   function renderProfProjects() {
     const mount = $('#prof-projects');
     if (!mount) return;
-    const projects = D.PROJECTS || [];
+    const projects = (D.PROJECTS || []).filter((p) => !p.demo);
     mount.innerHTML = projects
       .map((p) => {
         const open = projectIsOpen(p.id);
@@ -1202,6 +1269,7 @@
     if (kind === 'project') {
       const pr = (D.PROJECTS || []).find((x) => x.id === payload);
       if (!pr) return;
+      const isDemo = !!pr.demo;
       const subject = (D.SUBJECTS[pr.subject] || D.SUBJECTS.histoire).label;
       root.innerHTML = `<div class="modal-root" data-backdrop>
         <div class="modal modal-project" role="dialog" aria-modal="true" aria-labelledby="m-project">
@@ -1209,7 +1277,7 @@
           <div class="project-hero">
             <img src="${esc(pr.cover)}" alt="Aperçu de ${esc(pr.title)}">
             <div class="project-hero-text">
-              <span class="project-hero-kicker">Projet interactif · ${esc(subject)} · ${esc(pr.level)}</span>
+              <span class="project-hero-kicker">Projet interactif · ${esc(subject)} · ${esc(pr.level)}${isDemo ? ' · Exemple fictif' : ''}</span>
               <h2 id="m-project">${esc(pr.title)}</h2>
               <p>${esc(pr.subtitle)}</p>
             </div>
@@ -1230,8 +1298,10 @@
             <p class="project-credit">${esc(pr.credit)}</p>
           </div>
           <div class="modal-foot project-foot">
-            <button class="btn btn-ghost" data-project-teacher="${pr.id}"><svg class="ico"><use href="#i-users"/></svg>Tableau de bord prof</button>
-            <button class="btn btn-primary" data-project-launch="${pr.id}"><svg class="ico"><use href="#i-play"/></svg>Lancer l’enquête</button>
+            ${isDemo
+              ? `<span class="badge badge-demo">Exemple fictif · aucune activité réelle</span><button class="btn btn-primary" data-close-modal>Fermer</button>`
+              : `<button class="btn btn-ghost" data-project-teacher="${pr.id}"><svg class="ico"><use href="#i-users"/></svg>Tableau de bord prof</button>
+                 <button class="btn btn-primary" data-project-launch="${pr.id}"><svg class="ico"><use href="#i-play"/></svg>Lancer l’enquête</button>`}
           </div>
         </div>
       </div>`;
@@ -1623,6 +1693,24 @@
       const id = scrollEl.dataset.scroll;
       if (state.screen !== 'library') go('library');
       setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 260);
+      return;
+    }
+
+    if (t.closest('[data-text-done]')) {
+      editTexts = false;
+      editTextsFor = null;
+      document.body.classList.remove('is-editing-texts');
+      renderProjects();
+      toast('Textes enregistrés.');
+      return;
+    }
+    if (t.closest('[data-text-reset]')) {
+      if (!confirm('Rétablir tous les textes d’origine ? Tes modifications de texte seront perdues.')) return;
+      textOverrides = {};
+      saveTextOverrides();
+      if (window.KleoLive) KleoLive.publishTexts({}, (err) => { if (err) toast('Publication impossible.'); });
+      renderProjects();
+      toast('Textes d’origine rétablis.');
       return;
     }
 
@@ -2317,6 +2405,7 @@
     if (!project || !field) return;
     if (value && value !== (project[field] || '')) textOverrides[key] = value;
     else delete textOverrides[key];
+    saveTextOverrides();
     scheduleTextsPublish();
   });
 
@@ -2328,12 +2417,18 @@
       const json = JSON.stringify(g.texts || {});
       if (json !== lastTextsJson) {
         lastTextsJson = json;
-        if (!editTexts && !editTextsFor) textOverrides = g.texts || {};
+        if (!editTexts && !editTextsFor) {
+          const incoming = { ...(g.texts || {}) };
+          delete incoming.__at;
+          textOverrides = { ...textOverrides, ...incoming };
+          saveTextOverrides();
+        }
       }
       if (LIBRARY_ONLY && !editTexts && !editTextsFor) renderProjects();
     });
   }
 
+  loadTextOverrides();
   loadSettings();
   applySettings();
   bindSettings();
