@@ -618,6 +618,13 @@
   function renderProjects() {
     const all = D.PROJECTS || [];
     const editing = editTexts || editTextsFor;
+    const editBtn = $('#editTextsBtn');
+    if (editBtn) {
+      editBtn.innerHTML = editing
+        ? '<svg class="ico"><use href="#i-check"/></svg>Terminer'
+        : '<svg class="ico"><use href="#i-text"/></svg>Modifier les textes';
+      editBtn.classList.toggle('is-on', !!editing);
+    }
     const editBar = $('#text-edit-bar');
     if (editBar) {
       editBar.innerHTML = editing
@@ -1609,7 +1616,6 @@
       }
       editTexts = !editTexts;
       document.body.classList.toggle('is-editing-texts', editTexts);
-      editBtn.textContent = editTexts ? 'Terminer' : 'Modifier les textes';
       renderProjects();
       toast(editTexts ? 'Clique sur un texte pour le changer.' : 'Textes enregistrés.');
       return;
@@ -1830,6 +1836,13 @@
     const tfCancel = t.closest('[data-tf-cancel]');
     if (tfCancel) { e.preventDefault(); commitTfEdit(tfCancel.closest('.tf-editable'), tfCancel.dataset.tfCancel, false); return; }
 
+    if (t.closest('[data-edit-library-texts]')) {
+      editTexts = true;
+      document.body.classList.add('is-editing-texts');
+      go('library');
+      setTimeout(() => document.getElementById('projects-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+      return;
+    }
     if (t.closest('[data-project-texts]')) {
       openModal('project-texts', t.closest('[data-project-texts]').dataset.projectTexts);
       return;
