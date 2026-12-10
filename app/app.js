@@ -249,11 +249,7 @@
       return;
     }
     if (state.screen !== 'library') go('library');
-    editTextsFor = editTextsFor === projectId ? null : projectId;
-    renderProjects();
-    toast(editTextsFor
-      ? 'Cette activité n’a pas de mode édition interne : modifie ici le titre et les textes de sa carte.'
-      : 'Textes enregistrés.');
+    openModal('project-texts', projectId);
   }
   let textOverrides = {};
   let lastTextsJson = '';
@@ -406,28 +402,6 @@
   function projectCard(rawProject) {
     const p = LIBRARY_ONLY ? projectView(rawProject) : rawProject;
     const subject = (D.SUBJECTS[p.subject] || D.SUBJECTS.histoire).label;
-    if (LIBRARY_ONLY && rawProject.demo) {
-      return `<article class="project-card project-card-demo">
-        <div class="project-cover">
-          <img src="${esc(p.cover)}" alt="Aperçu de ${esc(p.title)}" loading="lazy">
-          <span class="project-badge project-badge-demo">Exemple fictif</span>
-        </div>
-        <div class="project-body">
-          <div class="badge-row">
-            <span class="badge badge-terre">${esc(subject)} · ${esc(p.level)}</span>
-            <span class="badge">${p.duration} min</span>
-            <span class="badge badge-demo">Fictive</span>
-          </div>
-          <h3>${esc(p.title)}</h3>
-          <p class="project-sub">${esc(p.subtitle)}</p>
-          <p class="project-desc">${esc(p.description)}</p>
-          <div class="project-tags">${(p.tags || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>
-          <div class="project-actions">
-            <button type="button" class="btn btn-ghost btn-sm" data-project-open="${esc(p.id)}"><svg class="ico"><use href="#i-layers"/></svg>Voir la fiche</button>
-          </div>
-        </div>
-      </article>`;
-    }
     const coverInner = `
         <img src="${esc(p.cover)}" alt="Aperçu de ${esc(p.title)}" loading="lazy">
         <span class="project-badge">Expérience interactive</span>
@@ -482,11 +456,35 @@
   }
 
   function projectView(project) {
-    const read = (field) => {
+    const read = (field, fallback) => {
       const value = textOverrides[project.id + ':' + field];
-      return typeof value === 'string' && value.trim() ? value : project[field] || '';
+      return typeof value === 'string' && value.trim() ? value : (fallback == null ? '' : fallback);
     };
-    return { ...project, title: read('title'), subtitle: read('subtitle'), description: read('description') };
+    const tagsRaw = read('tags', (project.tags || []).join(' · '));
+    const tags = String(tagsRaw).split(/\s*[·,]\s*/).map((t) => t.trim()).filter(Boolean);
+    const phases = (project.phases || []).map((ph, i) => ({
+      title: read('phases.' + i + '.title', ph.title),
+      detail: read('phases.' + i + '.detail', ph.detail)
+    }));
+    return {
+      ...project,
+      title: read('title', project.title),
+      subtitle: read('subtitle', project.subtitle),
+      description: read('description', project.description),
+      tags,
+      phases,
+      credit: read('credit', project.credit),
+      level: read('level', project.level)
+    };
+  }
+
+  function projectBaseText(project, field) {
+    if (field === 'tags') return (project.tags || []).join(' · ');
+    if (field.startsWith('phases.')) {
+      const [, i, key] = field.split('.');
+      return (project.phases || [])[Number(i)]?.[key] || '';
+    }
+    return project[field] == null ? '' : String(project[field]);
   }
 
   function editAttr(project, field) {
@@ -513,8 +511,7 @@
   function renderLibrarySections() {
     const mount = $('#subject-sections');
     if (!mount) return;
-    const all = (D.PROJECTS || []).filter((project) => !project.demo);
-    const demos = (D.PROJECTS || []).filter((project) => project.demo);
+    const all = D.PROJECTS || [];
     const blocks = LIBRARY_SUBJECTS.map((subject) => {
       const list = all.filter((project) => (project.subject || 'histoire') === subject.id);
       const filter = subjectFilters[subject.id] || 'all';
@@ -539,19 +536,6 @@
         <div class="project-grid">${cards}</div>
       </section>`;
     });
-    if (demos.length) {
-      blocks.push(`<section class="subject-block subject-demos">
-        <header class="subject-head">
-          <span class="subject-icon" aria-hidden="true"><svg class="ico"><use href="#i-spark"/></svg></span>
-          <div class="subject-copy">
-            <h2>Exemples fictifs</h2>
-            <p>Des exemples inventés pour remplir la bibliothèque. Ils ne correspondent à aucune activité réelle et ne sont pas accessibles aux élèves.</p>
-          </div>
-          <span class="subject-count">${demos.length} exemples</span>
-        </header>
-        <div class="project-grid">${demos.map(projectCard).join('')}</div>
-      </section>`);
-    }
     mount.innerHTML = blocks.join('');
   }
 
@@ -921,9 +905,10 @@
   function renderProfProjects() {
     const mount = $('#prof-projects');
     if (!mount) return;
-    const projects = (D.PROJECTS || []).filter((p) => !p.demo);
+    const projects = D.PROJECTS || [];
     mount.innerHTML = projects
-      .map((p) => {
+      .map((raw) => {
+        const p = projectView(raw);
         const open = projectIsOpen(p.id);
         return `<article class="panel prof-card prof-exp">
           <div class="prof-card-head">
@@ -939,6 +924,7 @@
                 <button class="btn btn-primary btn-sm" data-prof-qr="${esc(p.id)}"><svg class="ico"><use href="#i-expand"/></svg>QR en grand</button>
                 <button class="btn btn-ghost btn-sm" data-prof-copy="${esc(p.id)}">Copier le lien</button>
                 <button class="btn btn-ghost btn-sm" data-prof-open="${esc(p.id)}">Ouvrir</button>
+                <button class="btn btn-ghost btn-sm" data-project-texts="${esc(p.id)}"><svg class="ico"><use href="#i-text"/></svg>Textes de la fiche</button>
                 <button class="btn btn-${open ? 'ghost' : 'primary'} btn-sm" data-prof-toggle="${esc(p.id)}">${open ? 'Fermer cette expérience' : 'Rouvrir cette expérience'}</button>
               </div>
               ${p.session ? sessionBlock(p) : ''}
@@ -1269,21 +1255,21 @@
     if (kind === 'project') {
       const pr = (D.PROJECTS || []).find((x) => x.id === payload);
       if (!pr) return;
-      const isDemo = !!pr.demo;
+      const pv = projectView(pr);
       const subject = (D.SUBJECTS[pr.subject] || D.SUBJECTS.histoire).label;
       root.innerHTML = `<div class="modal-root" data-backdrop>
         <div class="modal modal-project" role="dialog" aria-modal="true" aria-labelledby="m-project">
           <button class="icon-btn project-close" data-close-modal aria-label="Fermer"><svg class="ico"><use href="#i-close"/></svg></button>
           <div class="project-hero">
-            <img src="${esc(pr.cover)}" alt="Aperçu de ${esc(pr.title)}">
+            <img src="${esc(pv.cover)}" alt="Aperçu de ${esc(pv.title)}">
             <div class="project-hero-text">
-              <span class="project-hero-kicker">Projet interactif · ${esc(subject)} · ${esc(pr.level)}${isDemo ? ' · Exemple fictif' : ''}</span>
-              <h2 id="m-project">${esc(pr.title)}</h2>
-              <p>${esc(pr.subtitle)}</p>
+              <span class="project-hero-kicker">Projet interactif · ${esc(subject)} · ${esc(pr.level)}</span>
+              <h2 id="m-project">${esc(pv.title)}</h2>
+              <p>${esc(pv.subtitle)}</p>
             </div>
           </div>
           <div class="modal-body">
-            <p class="project-long">${esc(pr.description)}</p>
+            <p class="project-long">${esc(pv.description)}</p>
             <div class="project-facts">
               <span><strong>${pr.questions}</strong><small>questions</small></span>
               <span><strong>${pr.acts}</strong><small>actes</small></span>
@@ -1292,16 +1278,58 @@
             </div>
             <div class="project-structure">
               <h3>Structure de l’enquête</h3>
-              <ol>${(pr.phases || []).map((ph) => `<li><strong>${esc(ph.title)}</strong><span>${esc(ph.detail)}</span></li>`).join('')}</ol>
+              <ol>${(pv.phases || []).map((ph) => `<li><strong>${esc(ph.title)}</strong><span>${esc(ph.detail)}</span></li>`).join('')}</ol>
             </div>
-            <div class="project-tags">${(pr.tags || []).map((tg) => `<span>${esc(tg)}</span>`).join('')}</div>
-            <p class="project-credit">${esc(pr.credit)}</p>
+            <div class="project-tags">${(pv.tags || []).map((tg) => `<span>${esc(tg)}</span>`).join('')}</div>
+            <p class="project-credit">${esc(pv.credit)}</p>
           </div>
           <div class="modal-foot project-foot">
-            ${isDemo
-              ? `<span class="badge badge-demo">Exemple fictif · aucune activité réelle</span><button class="btn btn-primary" data-close-modal>Fermer</button>`
-              : `<button class="btn btn-ghost" data-project-teacher="${pr.id}"><svg class="ico"><use href="#i-users"/></svg>Tableau de bord prof</button>
-                 <button class="btn btn-primary" data-project-launch="${pr.id}"><svg class="ico"><use href="#i-play"/></svg>Lancer l’enquête</button>`}
+            <button class="btn btn-ghost" data-project-texts="${pr.id}"><svg class="ico"><use href="#i-text"/></svg>Modifier les textes</button>
+            <button class="btn btn-ghost" data-project-teacher="${pr.id}"><svg class="ico"><use href="#i-users"/></svg>Tableau de bord prof</button>
+            <button class="btn btn-primary" data-project-launch="${pr.id}"><svg class="ico"><use href="#i-play"/></svg>Lancer l’enquête</button>
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+    if (kind === 'project-texts') {
+      const pr = (D.PROJECTS || []).find((x) => x.id === payload);
+      if (!pr) return;
+      const pv = projectView(pr);
+      const fields = [
+        ['title', 'Titre', pv.title, 'input'],
+        ['subtitle', 'Sous-titre', pv.subtitle, 'input'],
+        ['description', 'Description / consignes', pv.description, 'textarea'],
+        ['tags', 'Étiquettes (séparées par ·)', (pv.tags || []).join(' · '), 'input'],
+        ['credit', 'Crédit / source', pv.credit || '', 'input'],
+        ['level', 'Niveau', pv.level || '', 'input']
+      ];
+      const fieldHTML = ([key, label, value, type]) => `<label class="efield"><span>${label}</span>${type === 'textarea'
+        ? `<textarea class="einput" rows="3" data-texts-field="${key}">${esc(value)}</textarea>`
+        : `<input class="einput" data-texts-field="${key}" value="${esc(value)}">`}</label>`;
+      root.innerHTML = `<div class="modal-root" data-backdrop>
+        <div class="modal modal-texts" role="dialog" aria-modal="true" aria-labelledby="m-texts">
+          <div class="modal-head">
+            <div><h2 id="m-texts">Textes · ${esc(pr.title)}</h2>
+            <p>Modifie tous les textes de la fiche. Les images (couvertures) ne sont pas concernées, et l’activité elle-même n’est pas modifiée.</p></div>
+            <button class="icon-btn" data-close-modal aria-label="Fermer"><svg class="ico"><use href="#i-close"/></svg></button>
+          </div>
+          <div class="modal-body">
+            <div class="texts-fields" data-texts-fields data-project="${esc(pr.id)}">
+              ${fields.map(fieldHTML).join('')}
+            </div>
+            ${(pr.phases || []).length ? `<div class="texts-phases">
+              <h3>Structure de l’enquête</h3>
+              ${(pr.phases || []).map((ph, i) => `<div class="efields">
+                <label class="efield half"><span>Étape ${i + 1}</span><input class="einput" data-texts-field="phases.${i}.title" value="${esc(pv.phases[i]?.title || '')}"></label>
+                <label class="efield half"><span>Détail</span><input class="einput" data-texts-field="phases.${i}.detail" value="${esc(pv.phases[i]?.detail || '')}"></label>
+              </div>`).join('')}
+            </div>` : ''}
+          </div>
+          <div class="modal-foot">
+            <button class="btn btn-ghost" data-texts-reset="${esc(pr.id)}">Rétablir ce projet</button>
+            <button class="btn btn-ghost" data-close-modal>Annuler</button>
+            <button class="btn btn-primary" data-texts-save="${esc(pr.id)}">Enregistrer</button>
           </div>
         </div>
       </div>`;
@@ -1696,6 +1724,40 @@
       return;
     }
 
+    if (t.closest('[data-project-texts]')) {
+      openModal('project-texts', t.closest('[data-project-texts]').dataset.projectTexts);
+      return;
+    }
+    const textsSave = t.closest('[data-texts-save]');
+    if (textsSave) {
+      const id = textsSave.dataset.textsSave;
+      const project = (D.PROJECTS || []).find((x) => x.id === id);
+      if (!project) return;
+      document.querySelectorAll('[data-texts-field]').forEach((inp) => {
+        const field = inp.dataset.textsField;
+        const value = inp.value.trim();
+        const key = id + ':' + field;
+        if (value && value !== projectBaseText(project, field)) textOverrides[key] = value;
+        else delete textOverrides[key];
+      });
+      saveTextOverrides();
+      scheduleTextsPublish();
+      renderProjects();
+      closeModal();
+      toast('Textes enregistrés.');
+      return;
+    }
+    const textsReset = t.closest('[data-texts-reset]');
+    if (textsReset) {
+      const id = textsReset.dataset.textsReset;
+      Object.keys(textOverrides).forEach((k) => { if (k.indexOf(id + ':') === 0) delete textOverrides[k]; });
+      saveTextOverrides();
+      scheduleTextsPublish();
+      renderProjects();
+      closeModal();
+      toast('Textes d’origine rétablis pour ce projet.');
+      return;
+    }
     if (t.closest('[data-text-done]')) {
       editTexts = false;
       editTextsFor = null;

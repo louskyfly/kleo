@@ -280,15 +280,7 @@ body.compact-cards .project-body { padding-top: 14px; padding-bottom: 14px; }
 }
 
 
-/* ---------- exemples fictifs et edition des textes ---------- */
-.project-card-demo { border-style: dashed; border-color: rgba(91, 63, 140, .35); }
-.project-card-demo .project-cover { cursor: default; }
-.project-badge-demo { background: #5b3f8c; color: #fff; }
-.badge-demo { background: #ede7f6; color: #5b3f8c; }
-.subject-demos { margin-top: 30px; padding-top: 22px; border-top: 1px dashed rgba(21, 36, 32, .18); }
-.subject-demos .subject-head { border-color: rgba(91, 63, 140, .25); background: rgba(91, 63, 140, .05); }
-.subject-demos .subject-icon { background: #ede7f6; color: #5b3f8c; }
-
+/* ---------- edition des textes ---------- */
 .text-edit-bar {
   display: flex;
   flex-wrap: wrap;
