@@ -421,7 +421,7 @@
         const editingClosed = editTextsFor === p.id;
         return `<article class="project-card project-card-link is-closed${editingClosed ? ' is-editing-card' : ''}">
           <div class="project-cover">${coverInner}<span class="project-closed">Fermée</span></div>
-          <button type="button" class="card-edit${editingClosed ? ' is-on' : ''}" data-edit-project="${esc(p.id)}" aria-label="Modifier les textes de l’activité" title="Modifier les textes de l’activité"><svg class="ico"><use href="#${editingClosed ? 'i-check' : 'i-pen'}"/></svg></button>
+          ${teacherAuthed() ? `<button type="button" class="card-edit${editingClosed ? ' is-on' : ''}" data-edit-project="${esc(p.id)}" aria-label="Modifier les textes de l’activité" title="Modifier les textes de l’activité"><svg class="ico"><use href="#${editingClosed ? 'i-check' : 'i-pen'}"/></svg></button>` : ''}
           <div class="project-body">
             ${body}
             ${toolButtons(p)}
@@ -434,7 +434,7 @@
       const editingThis = editTextsFor === p.id;
       return `<article class="project-card project-card-link${editingThis ? ' is-editing-card' : ''}">
         <a class="project-cover" href="${esc(projectAccessLink(p))}" aria-label="Ouvrir ${esc(p.title)}">${coverInner}</a>
-        <button type="button" class="card-edit${editingThis ? ' is-on' : ''}" data-edit-project="${esc(p.id)}" aria-label="${editingThis ? 'Terminer la modification' : 'Modifier les textes de l’activité'}" title="${editingThis ? 'Terminer' : 'Modifier les textes de l’activité'}"><svg class="ico"><use href="#${editingThis ? 'i-check' : 'i-pen'}"/></svg></button>
+        ${teacherAuthed() ? `<button type="button" class="card-edit${editingThis ? ' is-on' : ''}" data-edit-project="${esc(p.id)}" aria-label="${editingThis ? 'Terminer la modification' : 'Modifier les textes de l’activité'}" title="${editingThis ? 'Terminer' : 'Modifier les textes de l’activité'}"><svg class="ico"><use href="#${editingThis ? 'i-check' : 'i-pen'}"/></svg></button>` : ''}
         <div class="project-body">
           ${body}
           ${toolButtons(p)}
@@ -1526,6 +1526,12 @@
 
     const editBtn = t.closest('#editTextsBtn');
     if (editBtn) {
+      if (!teacherAuthed()) {
+        afterLogin = { texts: true };
+        go('prof');
+        toast('Entre le code professeur pour modifier les textes.');
+        return;
+      }
       editTexts = !editTexts;
       document.body.classList.toggle('is-editing-texts', editTexts);
       editBtn.textContent = editTexts ? 'Terminer' : 'Modifier les textes';
@@ -1834,12 +1840,19 @@
         sessionStorage.setItem('kleo_teacher', '1');
         if (msg) msg.hidden = true;
         updateTeacherOnly();
+        renderProjects();
         renderProf();
         if (afterLogin) {
           const next = afterLogin;
           afterLogin = null;
           if (next.screen === 'correction') go('correction' + (next.arg ? '/' + next.arg : ''));
           else if (next.edit) openProjectEdit(next.edit);
+          else if (next.texts) {
+            editTexts = true;
+            document.body.classList.add('is-editing-texts');
+            go('library');
+            setTimeout(() => document.getElementById('projects-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+          }
         }
       } else {
         const next = teacherFail();
