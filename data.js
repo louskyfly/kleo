@@ -324,7 +324,7 @@
     id: 'proj_monument',
     title: 'Le monument aux morts de Montpellier',
     subtitle: 'Matériaux, gestes et symboles',
-    subject: 'histoire',
+    subject: 'emc',
     level: '3e',
     duration: 60,
     questions: 12,

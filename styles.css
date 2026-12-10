@@ -3,6 +3,8 @@
    Papier & encre · Fraunces / Inter · tactile d'abord
    ============================================================ */
 
+[hidden] { display: none !important; }
+
 :root {
   --paper: #F7F2E7;
   --paper-deep: #EFE7D7;

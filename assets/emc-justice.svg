@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="EMC : justice et débat">
+  <defs>
+    <linearGradient id="emc-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2E5E8C" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#1E4A41" stop-opacity=".10"/>
+    </linearGradient>
+    <linearGradient id="emc-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E8C06A"/>
+      <stop offset="1" stop-color="#B8862E"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" rx="18" fill="url(#emc-bg)"/>
+  <circle cx="250" cy="42" r="34" fill="#2E5E8C" opacity=".08"/>
+  <circle cx="66" cy="140" r="44" fill="#1E4A41" opacity=".07"/>
+  <g transform="translate(160 100)" stroke="#152420" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 -46v62M-12 16h24" stroke="url(#emc-gold)" stroke-width="5"/>
+    <path d="M-58 -30h116" stroke="url(#emc-gold)" stroke-width="5"/>
+    <path d="M-58 -30l-16 30h32z" fill="#F3DED4" stroke="#B8542F" stroke-width="2.5"/>
+    <path d="M58 -30l-16 30h32z" fill="#F3DED4" stroke="#B8542F" stroke-width="2.5"/>
+    <circle cx="0" cy="-54" r="7" fill="#D9A441" stroke="#B8862E" stroke-width="2"/>
+  </g>
+  <g transform="translate(36 34)" fill="#fff" stroke="#152420" stroke-width="2">
+    <rect x="0" y="0" width="64" height="40" rx="10"/>
+    <path d="M12 40l-6 14 18-14z" fill="#fff"/>
+    <g stroke="#2E5E8C" stroke-width="2.4" stroke-linecap="round">
+      <path d="M14 15h36M14 25h26"/>
+    </g>
+  </g>
+</svg>

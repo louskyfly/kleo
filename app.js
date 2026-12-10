@@ -17,7 +17,8 @@
   const LIBRARY_LEVELS = ['6e', '5e', '4e', '3e'];
   const LIBRARY_SUBJECTS = [
     { id: 'histoire', label: 'Histoire', icon: 'i-column', art: 'assets/histoire-pyramides.svg', line: 'Enquêtes, contrôles et parcours sur les périodes du programme.' },
-    { id: 'geo', label: 'Géographie', icon: 'i-planet', art: 'assets/geo-hemisphere.svg', line: 'Territoires, cartes et enjeux du monde d’aujourd’hui.' }
+    { id: 'geo', label: 'Géographie', icon: 'i-planet', art: 'assets/geo-hemisphere.svg', line: 'Territoires, cartes et enjeux du monde d’aujourd’hui.' },
+    { id: 'emc', label: 'EMC', icon: 'i-users', art: 'assets/emc-justice.svg', line: 'Débats, rôles et décisions pour vivre ensemble.' }
   ];
   const STUDENT_LEVELS = [
     { id: '6e', label: '6e' },
@@ -1392,6 +1393,23 @@
 
   function teacherAuthed() { return sessionStorage.getItem('kleo_teacher') === '1'; }
 
+  const TEACHER_LOCK_KEY = 'clio_teacher_lock';
+  function teacherLock() {
+    try { const v = JSON.parse(localStorage.getItem(TEACHER_LOCK_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+  }
+  function teacherFail() {
+    const lock = teacherLock();
+    lock.n = (lock.n || 0) + 1;
+    if (lock.n >= 5) { lock.until = Date.now() + 60000; lock.n = 0; }
+    try { localStorage.setItem(TEACHER_LOCK_KEY, JSON.stringify(lock)); } catch (e) {}
+    return lock;
+  }
+  function updateTeacherOnly() {
+    const authed = teacherAuthed();
+    $$('[data-teacher-only]').forEach((el) => { el.hidden = !authed; });
+    document.body.classList.toggle('is-teacher', authed);
+  }
+
   function showScreen(name, arg) {
     if (LIBRARY_ONLY && (name === 'import' || name === 'generate' || name === 'editor')) name = 'library';
     if (name === 'correction') {
@@ -1803,9 +1821,19 @@
     if (t.closest('#prof-login-btn')) {
       const input = $('#prof-code');
       const msg = $('#prof-code-msg');
-      if (input && input.value.trim() === KleoLive.TEACHER_CODE) {
+      const lock = teacherLock();
+      if (lock.until && Date.now() < lock.until) {
+        if (msg) {
+          msg.hidden = false;
+          msg.textContent = 'Trop d’essais. Réessaie dans ' + Math.ceil((lock.until - Date.now()) / 1000) + ' s.';
+        }
+        return;
+      }
+      if (input && window.KleoLive && KleoLive.checkTeacherCode(input.value)) {
+        try { localStorage.removeItem(TEACHER_LOCK_KEY); } catch (e) {}
         sessionStorage.setItem('kleo_teacher', '1');
         if (msg) msg.hidden = true;
+        updateTeacherOnly();
         renderProf();
         if (afterLogin) {
           const next = afterLogin;
@@ -1814,7 +1842,12 @@
           else if (next.edit) openProjectEdit(next.edit);
         }
       } else {
-        if (msg) msg.hidden = false;
+        const next = teacherFail();
+        if (msg) {
+          msg.hidden = false;
+          msg.textContent = next.until ? 'Trop d’essais. Réessaie dans ' + Math.ceil((next.until - Date.now()) / 1000) + ' s.' : 'Code incorrect.';
+        }
+        if (input) input.value = '';
         input?.select();
       }
       return;
@@ -1877,6 +1910,7 @@
     }
     if (t.closest('#prof-logout')) {
       sessionStorage.removeItem('kleo_teacher');
+      updateTeacherOnly();
       renderProf();
       toast('Déconnecté du panneau.');
       return;
@@ -2415,6 +2449,7 @@
       if (state.viewer) closeViewer();
       return;
     }
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); go('prof'); return; }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('.search input')?.focus(); return; }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(true); toast('Séance enregistrée.'); return; }
     if (e.target.id === 'prof-code' && e.key === 'Enter') { e.preventDefault(); $('#prof-login-btn')?.click(); return; }
@@ -2491,6 +2526,7 @@
   }
 
   loadTextOverrides();
+  updateTeacherOnly();
   loadSettings();
   applySettings();
   bindSettings();

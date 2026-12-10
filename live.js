@@ -16,7 +16,14 @@ window.KleoLive = (() => {
   const PROJECT_PREFIX = ROOT + '/project/';
   const TEXTS_TOPIC = ROOT + '/texts';
   const STUDENTS_TOPIC = ROOT + '/students/v1';
-  const TEACHER_CODE = '314324';
+  const TEACHER_HASH = '49a796ba';
+  function codeHash(value) {
+    let h = 0x811c9dc5;
+    const str = String(value == null ? '' : value).trim();
+    for (let i = 0; i < str.length; i += 1) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16);
+  }
+  const checkTeacherCode = (value) => codeHash(value) === TEACHER_HASH;
   const APP_URL = location.protocol === 'file:'
     ? 'https://louskyfly.github.io/kleo/'
     : location.href.split('#')[0];
@@ -379,7 +386,7 @@ window.KleoLive = (() => {
   window.addEventListener('load', startGate);
 
   return {
-    TEACHER_CODE,
+    checkTeacherCode,
     APP_URL,
     gateState: () => ({ ...state }),
     onGate,
