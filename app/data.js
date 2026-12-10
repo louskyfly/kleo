@@ -321,6 +321,27 @@
       { title: 'III · Le monde', detail: 'Les littoraux dans le monde' }
     ]
   }, {
+    id: 'proj_monument',
+    title: 'Le monument aux morts de Montpellier',
+    subtitle: 'Matériaux, gestes et symboles',
+    subject: 'histoire',
+    level: '3e',
+    duration: 60,
+    questions: 12,
+    acts: 4,
+    description: "Une enquête patrimoine devant le monument aux morts de Montpellier : les élèves observent la pierre, lisent les inscriptions, repèrent gestes et symboles, puis comprennent comment la ville se souvient de la Grande Guerre. Questions, croquis légendé au doigt et carnet final, enregistré sur l’appareil et imprimable.",
+    url: 'projects/monument-montpellier/',
+    teacherUrl: 'projects/monument-montpellier/fiche-eleve-monument-montpellier.pdf',
+    cover: 'projects/monument-montpellier.jpg',
+    tags: ['Patrimoine', 'Grande Guerre', 'Mémoire', 'Croquis', 'Montpellier'],
+    credit: 'Photo Andrew Dalby, domaine public, Wikimedia Commons',
+    phases: [
+      { title: 'I · Sur place', detail: 'Observer le monument et ce qui l’entoure' },
+      { title: 'II · Lire la pierre', detail: 'Inscriptions, formes, matériaux' },
+      { title: 'III · Comprendre', detail: 'Comprendre et se souvenir' },
+      { title: 'IV · La mémoire vivante', detail: 'Croquis et question bonus' }
+    ]
+  }, {
     id: 'demo_rome',
     demo: true,
     title: 'Dans les rues de Rome',
