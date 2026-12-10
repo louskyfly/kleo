@@ -220,6 +220,7 @@
 
   const PROJECTS = [{
     id: 'proj_egypte',
+    inAppEditor: true,
     tools: ['journal'],
     title: 'Mystère en Égypte',
     subtitle: "L'enquête du professeur Désiré",
@@ -244,6 +245,7 @@
     ]
   }, {
     id: 'proj_grece',
+    inAppEditor: true,
     tools: ['journal'],
     title: 'Le monde des cités grecques',
     subtitle: 'La chasse au proviseur',
@@ -302,6 +304,7 @@
     ]
   }, {
     id: 'proj_littoraux',
+    inAppEditor: true,
     title: 'Habiter les littoraux',
     subtitle: 'Busan, l’île Maurice et les littoraux du monde',
     subject: 'geo',
@@ -322,6 +325,7 @@
     ]
   }, {
     id: 'proj_monument',
+    inAppEditor: true,
     title: 'Le monument aux morts de Montpellier',
     subtitle: 'Matériaux, gestes et symboles',
     subject: 'emc',
