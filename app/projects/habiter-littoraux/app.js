@@ -6,6 +6,12 @@
 
   const D = window.LittorauxData;
   const KEY = 'clio_littoraux_v1';
+  const POS_KEY = KEY + '.pos';
+  let lastAnswerKey = null;
+  let posReady = false;
+  let initialPos = null;
+  try { initialPos = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch (e) { initialPos = null; }
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
   document.documentElement.classList.add('js');
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -64,6 +70,30 @@
   function saveSoon() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(persist, 420);
+  }
+
+  function savePosition() {
+    try {
+      localStorage.setItem(POS_KEY, JSON.stringify({ y: Math.round(window.scrollY), answer: lastAnswerKey, at: Date.now() }));
+    } catch (e) {}
+  }
+
+  function restorePosition() {
+    const pos = initialPos;
+    if (!pos) return;
+    const recent = !pos.at || Date.now() - pos.at < 1000 * 60 * 60 * 24;
+    if (!recent) return;
+    const target = pos.answer ? document.querySelector('[data-answer="' + pos.answer.replace(/"/g, '') + '"]') : null;
+    if (target) {
+      const rect = target.getBoundingClientRect();
+      const y = Math.max(0, rect.top + window.scrollY - Math.min(window.innerHeight * .4, 300));
+      window.scrollTo({ top: y, behavior: 'instant' });
+      target.classList.add('is-resume');
+      setTimeout(() => target.classList.remove('is-resume'), 2600);
+      try { target.focus({ preventScroll: true }); } catch (e) {}
+    } else if (pos.y) {
+      window.scrollTo({ top: pos.y, behavior: 'instant' });
+    }
   }
 
   function paintSaved() {
@@ -1025,6 +1055,8 @@
   }
 
   function resetCarnet() {
+    lastAnswerKey = null;
+    try { localStorage.removeItem(POS_KEY); } catch (e) {}
     if (!window.confirm('Effacer toutes les réponses de ton carnet ? Cette action est définitive.')) return;
     try { localStorage.removeItem(KEY); } catch (e) {}
     state.answers = {};
@@ -1266,6 +1298,21 @@
     sections.forEach((section) => io.observe(section));
   }
 
+  let posTimer = null;
+  window.addEventListener('scroll', () => {
+    if (!posReady) return;
+    clearTimeout(posTimer);
+    posTimer = setTimeout(savePosition, 300);
+  }, { passive: true });
+  window.addEventListener('pagehide', savePosition);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePosition(); });
+  document.addEventListener('focusin', (event) => {
+    const answer = event.target.closest('[data-answer]');
+    if (!answer) return;
+    lastAnswerKey = answer.dataset.answer;
+    savePosition();
+  });
+
   function init() {
     let resetRequested = false;
     try {
@@ -1306,6 +1353,7 @@
     selectSpot(1);
     const year = $('#year');
     if (year) year.textContent = new Date().getFullYear();
+    setTimeout(() => { restorePosition(); posReady = true; }, 350);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
