@@ -311,3 +311,25 @@ body.compact-cards .project-body { padding-top: 14px; padding-bottom: 14px; }
   outline-color: #b8542f;
   background: rgba(255, 255, 255, .7);
 }
+
+
+/* ---------- crayon d'édition des textes ---------- */
+.tf-editable { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; max-width: 100%; }
+.tf-editable.is-editing { background: rgba(184, 84, 47, .07); border-radius: 10px; padding: 4px 8px; }
+.tf-text { min-width: 1ch; }
+.tf-text[contenteditable] { outline: 1.5px dashed #b8542f; outline-offset: 4px; border-radius: 4px; background: rgba(255,255,255,.75); }
+.tf-actions { display: inline-flex; gap: 3px; flex: 0 0 auto; align-self: center; }
+.tf-actions button {
+  width: 27px; height: 27px; border-radius: 8px;
+  border: 1px solid rgba(184, 84, 47, .35);
+  background: rgba(255, 255, 255, .85);
+  color: #8c3b1f; display: inline-grid; place-items: center;
+  cursor: pointer; padding: 0; transition: .15s;
+}
+.tf-actions button:hover { background: #fff; border-color: #b8542f; transform: translateY(-1px); }
+.tf-actions .ico { width: 14px; height: 14px; }
+.tf-actions button[hidden] { display: none !important; }
+.project-tags.tf-editable { align-items: center; }
+.modal-project .tf-editable { width: 100%; }
+.modal-project .project-structure li { display: block; }
+.modal-project .project-structure li .tf-editable + .tf-editable { margin-top: 3px; }
