@@ -412,10 +412,10 @@
         <span class="badge badge-terre">${esc(subject)} · ${esc(p.level)}</span>
         <span class="badge">${p.duration} min</span>
       </div>
-      <h3${editAttr(p, 'title')}>${esc(p.title)}</h3>
-      <p class="project-sub"${editAttr(p, 'subtitle')}>${esc(p.subtitle)}</p>
-      <p class="project-desc"${editAttr(p, 'description')}>${esc(p.description)}</p>
-      <div class="project-tags">${(p.tags || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>`;
+      ${tfField(p, 'title', p.title, 'h3')}
+      ${tfField(p, 'subtitle', p.subtitle, 'p', 'project-sub')}
+      ${tfField(p, 'description', p.description, 'p', 'project-desc')}
+      ${tfTags(p, p.tags)}`;
     if (LIBRARY_ONLY) {
       if (!projectIsOpen(p.id)) {
         const editingClosed = editTextsFor === p.id;
@@ -477,6 +477,81 @@
       credit: read('credit', project.credit),
       level: read('level', project.level)
     };
+  }
+
+  function tfEditing(project) { return editTexts || editTextsFor === project.id; }
+
+  function tfActions(key) {
+    return `<span class="tf-actions">
+      <button type="button" class="tf-pen" data-tf-edit="${esc(key)}" aria-label="Modifier ce texte" title="Modifier"><svg class="ico"><use href="#i-pen"/></svg></button>
+      <button type="button" class="tf-ok" data-tf-ok="${esc(key)}" hidden aria-label="Enregistrer" title="Enregistrer"><svg class="ico"><use href="#i-check"/></svg></button>
+      <button type="button" class="tf-cancel" data-tf-cancel="${esc(key)}" hidden aria-label="Annuler" title="Annuler"><svg class="ico"><use href="#i-close"/></svg></button>
+    </span>`;
+  }
+
+  function tfField(project, field, value, tag = 'span', cls = '', attrs = '') {
+    const key = project.id + ':' + field;
+    if (!tfEditing(project)) return `<${tag} class="${cls}"${attrs}>${esc(value)}</${tag}>`;
+    return `<${tag} class="tf-editable ${cls}"${attrs} data-tf-field="${esc(key)}">
+      <span class="tf-text">${esc(value)}</span>${tfActions(key)}
+    </${tag}>`;
+  }
+
+  function tfTags(project, tags) {
+    const key = project.id + ':tags';
+    if (!tfEditing(project)) return `<div class="project-tags">${(tags || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>`;
+    return `<div class="project-tags tf-editable" data-tf-field="${esc(key)}">
+      <span class="tf-text">${esc((tags || []).join(' · '))}</span>${tfActions(key)}
+    </div>`;
+  }
+
+  function startTfEdit(holder) {
+    if (!holder) return;
+    const text = holder.querySelector('.tf-text');
+    if (!text) return;
+    holder.dataset.original = text.textContent;
+    holder.classList.add('is-editing');
+    text.setAttribute('contenteditable', 'true');
+    text.setAttribute('spellcheck', 'false');
+    text.focus();
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    holder.querySelector('.tf-pen')?.setAttribute('hidden', '');
+    holder.querySelector('.tf-ok')?.removeAttribute('hidden');
+    holder.querySelector('.tf-cancel')?.removeAttribute('hidden');
+  }
+
+  function commitTfEdit(holder, key, save) {
+    if (!holder) return;
+    const text = holder.querySelector('.tf-text');
+    if (!text) return;
+    const value = text.textContent.replace(/\s+/g, ' ').trim();
+    text.removeAttribute('contenteditable');
+    holder.classList.remove('is-editing');
+    holder.querySelector('.tf-pen')?.removeAttribute('hidden');
+    holder.querySelector('.tf-ok')?.setAttribute('hidden', '');
+    holder.querySelector('.tf-cancel')?.setAttribute('hidden', '');
+    if (!save) { text.textContent = holder.dataset.original || ''; return; }
+    saveTextField(key, value);
+  }
+
+  function saveTextField(key, value) {
+    const split = key.indexOf(':');
+    const id = key.slice(0, split);
+    const field = key.slice(split + 1);
+    const project = (D.PROJECTS || []).find((x) => x.id === id);
+    if (!project) return;
+    const base = projectBaseText(project, field).replace(/\s+/g, ' ').trim();
+    if (value && value !== base) textOverrides[key] = value;
+    else delete textOverrides[key];
+    saveTextOverrides();
+    scheduleTextsPublish();
+    renderProjects();
+    if (document.querySelector('#modal-root .modal-project')) openModal('project', id);
+    toast('Texte mis à jour.');
   }
 
   function projectBaseText(project, field) {
@@ -547,7 +622,7 @@
     if (editBar) {
       editBar.innerHTML = editing
         ? `<div class="text-edit-bar">
-             <span><strong>Édition des textes</strong> · clique sur un titre, un sous-titre ou une description. Le fonctionnement et la structure des activités ne sont pas touchés.</span>
+             <span><strong>Édition des textes</strong> · clique sur le petit crayon à côté d’un texte pour le modifier. Le fonctionnement et la structure des activités ne sont pas touchés.</span>
              <div class="text-edit-actions">
                <button type="button" class="btn btn-ghost btn-sm" data-text-reset><svg class="ico"><use href="#i-close"/></svg>Rétablir les textes d’origine</button>
                <button type="button" class="btn btn-primary btn-sm" data-text-done><svg class="ico"><use href="#i-check"/></svg>Terminer</button>
@@ -1265,24 +1340,24 @@
             <img src="${esc(pv.cover)}" alt="Aperçu de ${esc(pv.title)}">
             <div class="project-hero-text">
               <span class="project-hero-kicker">Projet interactif · ${esc(subject)} · ${esc(pr.level)}</span>
-              <h2 id="m-project">${esc(pv.title)}</h2>
-              <p>${esc(pv.subtitle)}</p>
+              ${tfField(pr, 'title', pv.title, 'h2', '', ' id="m-project"')}
+              ${tfField(pr, 'subtitle', pv.subtitle, 'p')}
             </div>
           </div>
           <div class="modal-body">
-            <p class="project-long">${esc(pv.description)}</p>
+            ${tfField(pr, 'description', pv.description, 'p', 'project-long')}
             <div class="project-facts">
               <span><strong>${pr.questions}</strong><small>questions</small></span>
               <span><strong>${pr.acts}</strong><small>actes</small></span>
               <span><strong>${pr.duration} min</strong><small>en classe</small></span>
-              <span><strong>${esc(pr.level)}</strong><small>niveau</small></span>
+              <span>${tfField(pr, 'level', pv.level, 'strong')}<small>niveau</small></span>
             </div>
             <div class="project-structure">
               <h3>Structure de l’enquête</h3>
-              <ol>${(pv.phases || []).map((ph) => `<li><strong>${esc(ph.title)}</strong><span>${esc(ph.detail)}</span></li>`).join('')}</ol>
+              <ol>${(pv.phases || []).map((ph, i) => `<li>${tfField(pr, 'phases.' + i + '.title', ph.title, 'strong')}${tfField(pr, 'phases.' + i + '.detail', ph.detail, 'span')}</li>`).join('')}</ol>
             </div>
-            <div class="project-tags">${(pv.tags || []).map((tg) => `<span>${esc(tg)}</span>`).join('')}</div>
-            <p class="project-credit">${esc(pv.credit)}</p>
+            ${tfTags(pr, pv.tags)}
+            ${tfField(pr, 'credit', pv.credit, 'p', 'project-credit')}
           </div>
           <div class="modal-foot project-foot">
             <button class="btn btn-ghost" data-project-texts="${pr.id}"><svg class="ico"><use href="#i-text"/></svg>Modifier les textes</button>
@@ -1747,6 +1822,13 @@
       setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 260);
       return;
     }
+
+    const tfPen = t.closest('[data-tf-edit]');
+    if (tfPen) { e.preventDefault(); startTfEdit(tfPen.closest('.tf-editable')); return; }
+    const tfOk = t.closest('[data-tf-ok]');
+    if (tfOk) { e.preventDefault(); commitTfEdit(tfOk.closest('.tf-editable'), tfOk.dataset.tfOk, true); return; }
+    const tfCancel = t.closest('[data-tf-cancel]');
+    if (tfCancel) { e.preventDefault(); commitTfEdit(tfCancel.closest('.tf-editable'), tfCancel.dataset.tfCancel, false); return; }
 
     if (t.closest('[data-project-texts]')) {
       openModal('project-texts', t.closest('[data-project-texts]').dataset.projectTexts);
@@ -2448,11 +2530,28 @@
   }
 
   /* Clavier */
+  document.addEventListener('paste', (e) => {
+    if (!e.target.closest || !e.target.closest('.tf-text[contenteditable]')) return;
+    e.preventDefault();
+    const plain = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    document.execCommand('insertText', false, plain);
+  });
+
   document.addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"]')) {
       e.preventDefault();
       e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       return;
+    }
+    const tfText = e.target.closest && e.target.closest('.tf-text[contenteditable]');
+    if (tfText) {
+      const holder = tfText.closest('.tf-editable');
+      if (e.key === 'Escape') { e.preventDefault(); commitTfEdit(holder, '', false); return; }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        commitTfEdit(holder, holder.querySelector('[data-tf-ok]')?.dataset.tfOk || '', true);
+        return;
+      }
     }
     if (e.key === 'Escape') {
       if (!$('#qr-screen')?.hidden) { closeQrScreen(); return; }
@@ -2503,21 +2602,7 @@
     }, 800);
   }
 
-  document.addEventListener('focusout', (event) => {
-    const el = event.target.closest('[data-text]');
-    if (!el) return;
-    const key = el.dataset.text;
-    const split = key.lastIndexOf(':');
-    const id = key.slice(0, split);
-    const field = key.slice(split + 1);
-    const project = (D.PROJECTS || []).find((item) => item.id === id);
-    const value = el.textContent.replace(/\s+/g, ' ').trim();
-    if (!project || !field) return;
-    if (value && value !== (project[field] || '')) textOverrides[key] = value;
-    else delete textOverrides[key];
-    saveTextOverrides();
-    scheduleTextsPublish();
-  });
+
 
   if (window.KleoLive) {
     KleoLive.onGate((g) => {
