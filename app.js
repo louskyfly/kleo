@@ -249,6 +249,10 @@
       window.open(project.editUrl, '_blank', 'noopener');
       return;
     }
+    if (project.inAppEditor) {
+      window.open(projectUrlFor(project, { clioedit: 1 }), '_blank', 'noopener');
+      return;
+    }
     if (state.screen !== 'library') go('library');
     openModal('project-texts', projectId);
   }
@@ -1008,6 +1012,7 @@
                 <button class="btn btn-ghost btn-sm" data-prof-copy="${esc(p.id)}">Copier le lien</button>
                 <button class="btn btn-ghost btn-sm" data-prof-open="${esc(p.id)}">Ouvrir</button>
                 <button class="btn btn-ghost btn-sm" data-project-texts="${esc(p.id)}"><svg class="ico"><use href="#i-text"/></svg>Textes de la fiche</button>
+                ${p.inAppEditor || p.editUrl ? `<button class="btn btn-ghost btn-sm" data-edit-activity="${esc(p.id)}"><svg class="ico"><use href="#i-pen"/></svg>Textes de l’activité</button>` : ''}
                 <button class="btn btn-${open ? 'ghost' : 'primary'} btn-sm" data-prof-toggle="${esc(p.id)}">${open ? 'Fermer cette expérience' : 'Rouvrir cette expérience'}</button>
               </div>
               ${p.session ? sessionBlock(p) : ''}
@@ -1841,6 +1846,15 @@
       document.body.classList.add('is-editing-texts');
       go('library');
       setTimeout(() => document.getElementById('projects-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+      return;
+    }
+    const editActivity = t.closest('[data-edit-activity]');
+    if (editActivity) {
+      const pr = (D.PROJECTS || []).find((x) => x.id === editActivity.dataset.editActivity);
+      if (pr) {
+        if (pr.inAppEditor) window.open(projectUrlFor(pr, { clioedit: 1 }), '_blank', 'noopener');
+        else if (pr.editUrl) window.open(pr.editUrl, '_blank', 'noopener');
+      }
       return;
     }
     if (t.closest('[data-project-texts]')) {
