@@ -8,57 +8,90 @@
 <title>Clio · Surveillance</title>
 <link rel="icon" href="../icon.svg">
 <link rel="manifest" href="../manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f4f6fb; --card:#fff; --ink:#0f172a; --mute:#64748b; --line:#e2e8f0; --blue:#2563eb; --green:#16a34a; --orange:#ea580c; --red:#dc2626; }
+  :root { --paper:#F7F2E7; --paper-deep:#EFE7D7; --surface:#FFFCF6; --ink:#152420; --mute:#6F7B73; --line:#E4DCCB; --terre:#B8542F; --safran:#D9A441; --forest:#1E4A41; --forest-deep:#0F2B26; --green:#2C7A58; --ok-soft:#E2EFE7; --red:#B23A2E; --bad-soft:#F7E2DE; --orange:#D9A441;
+    --shadow:0 1px 2px rgba(21,36,32,.05),0 8px 22px -16px rgba(21,36,32,.35); --display:"Fraunces","Iowan Old Style",Georgia,serif; }
   * { box-sizing:border-box; }
   html, body { height:100%; }
-  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); display:flex; flex-direction:column; }
-  header { background:#0f172a; color:#fff; padding:12px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
-  header h1 { font-size:19px; margin:0; }
-  header a { color:#cbd5e1; font-size:14px; }
-  .tabs { display:flex; gap:6px; margin-left:10px; }
-  .tab { background:rgba(255,255,255,.08); color:#e2e8f0; border:0; border-radius:10px; padding:8px 14px; font-size:15px; cursor:pointer; }
-  .tab.on { background:#fff; color:#0f172a; font-weight:600; }
+  body { margin:0; font-family:"Inter",-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--paper); color:var(--ink); display:flex; flex-direction:column; -webkit-font-smoothing:antialiased; }
+  header { padding:16px 24px 6px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .mark { width:40px; height:40px; border-radius:12px; background:var(--forest-deep); display:grid; place-items:center; }
+  .mark img { width:26px; height:26px; }
+  header h1 { font-family:var(--display); font-weight:600; font-size:26px; margin:0; letter-spacing:-.01em; }
+  .tabs { display:flex; gap:4px; background:var(--paper-deep); padding:4px; border-radius:999px; margin-left:8px; }
+  .tab { background:transparent; color:var(--ink); border:0; border-radius:999px; padding:8px 16px; font:inherit; font-size:14px; font-weight:500; cursor:pointer; }
+  .tab.on { background:var(--surface); box-shadow:var(--shadow); font-weight:600; }
   .spacer { flex:1; }
-  .pill { font-size:13px; padding:5px 10px; border-radius:999px; background:rgba(255,255,255,.1); }
-  #view-etat { padding:20px; max-width:1100px; margin:0 auto; width:100%; overflow:auto; }
+  header a.back { color:var(--forest); font-size:14px; font-weight:600; text-decoration:none; padding:8px 14px; border:1px solid var(--line); border-radius:999px; background:var(--surface); }
+  #view-etat { padding:14px 24px 40px; max-width:1180px; margin:0 auto; width:100%; overflow:auto; }
   #view-eleves { flex:1; display:none; }
   #view-eleves iframe { width:100%; height:100%; border:0; display:block; }
-  .hero { border-radius:16px; padding:20px 22px; color:#fff; display:flex; align-items:center; gap:16px; margin-bottom:18px; }
-  .hero.ok { background:linear-gradient(135deg,#15803d,#16a34a); }
-  .hero.ko { background:linear-gradient(135deg,#b91c1c,#dc2626); }
-  .hero.wait { background:linear-gradient(135deg,#475569,#64748b); }
-  .hero b { font-size:22px; display:block; }
-  .hero span { font-size:14px; opacity:.9; }
-  .big { font-size:38px; }
-  .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; }
-  .card h2 { font-size:16px; margin:0 0 10px; }
-  .row { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #f1f5f9; font-size:15px; }
-  .row:first-of-type { border-top:0; }
-  .dot { width:11px; height:11px; border-radius:50%; flex:none; background:#cbd5e1; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+  .w { background:var(--surface); border:1px solid var(--line); border-radius:22px; padding:18px 20px; box-shadow:var(--shadow); min-width:0; }
+  .w h2 { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); margin:0 0 10px; font-weight:600; }
+  .w-eleves { grid-column:span 2; grid-row:span 2; background:var(--forest-deep); color:#F7F2E7; border:0; display:flex; flex-direction:column; }
+  .w-eleves h2 { color:rgba(247,242,231,.6); }
+  .count { display:flex; align-items:center; gap:22px; }
+  .ring { position:relative; width:150px; height:150px; flex:none; }
+  .ring svg { width:100%; height:100%; transform:rotate(-90deg); }
+  .ring .n { position:absolute; inset:0; display:grid; place-items:center; font-family:var(--display); font-weight:600; font-size:64px; line-height:1; }
+  .leg { display:flex; flex-direction:column; gap:8px; font-size:15px; }
+  .leg i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; }
+  .leg b { font-family:var(--display); font-size:22px; margin-right:6px; }
+  .acts { margin-top:18px; display:flex; flex-direction:column; gap:9px; }
+  .act { font-size:13px; }
+  .act .l { display:flex; justify-content:space-between; margin-bottom:4px; opacity:.9; }
+  .act .b { height:8px; border-radius:99px; background:rgba(247,242,231,.12); overflow:hidden; }
+  .act .b span { display:block; height:100%; border-radius:99px; background:var(--safran); }
+  .spark { margin-top:auto; padding-top:16px; }
+  .spark svg { width:100%; height:56px; display:block; }
+  .spark .cap { font-size:12px; opacity:.6; display:flex; justify-content:space-between; }
+  .names { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px; }
+  .names span { font-size:12px; padding:4px 9px; border-radius:999px; background:rgba(247,242,231,.1); }
+  .names span i { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:5px; vertical-align:1px; }
+  .w-eleves .go { margin-top:14px; align-self:flex-start; background:var(--safran); color:var(--forest-deep); }
+  .w-site { grid-column:span 2; }
+  .status { display:flex; align-items:center; gap:14px; }
+  .badge { width:52px; height:52px; border-radius:16px; display:grid; place-items:center; font-size:26px; font-weight:700; flex:none; background:var(--paper-deep); color:var(--mute); }
+  .badge.ok { background:var(--ok-soft); color:var(--green); } .badge.ko { background:var(--bad-soft); color:var(--red); }
+  .status b { font-family:var(--display); font-size:24px; font-weight:600; display:block; }
+  .status span { font-size:13px; color:var(--mute); }
+  .pages { display:grid; grid-template-columns:1fr 1fr; gap:2px 16px; margin-top:14px; }
+  .row { display:flex; align-items:center; gap:8px; padding:4px 0; font-size:12.5px; color:var(--mute); min-width:0; }
+  .row .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dot { width:8px; height:8px; border-radius:50%; flex:none; background:#D2C6AF; }
   .dot.ok { background:var(--green); } .dot.ko { background:var(--red); } .dot.slow { background:var(--orange); }
-  .row .ms { margin-left:auto; color:var(--mute); font-size:13px; }
-  .btn { border:0; background:var(--blue); color:#fff; border-radius:10px; padding:10px 14px; font-size:15px; font-weight:600; cursor:pointer; }
-  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
-  .muted { color:var(--mute); font-size:13px; line-height:1.45; }
-  .hist { font-size:14px; }
-  .hist .row { font-size:14px; }
-  .timeline { display:flex; gap:2px; margin:6px 0 4px; height:26px; }
-  .timeline i { flex:1; border-radius:3px; background:#e2e8f0; }
-  .timeline i.ok { background:#86efac; } .timeline i.ko { background:#fca5a5; }
-  .switch { display:flex; align-items:center; gap:10px; padding:8px 0; font-size:15px; }
-  #lock { position:fixed; inset:0; background:var(--bg); z-index:30; display:flex; align-items:center; justify-content:center; padding:20px; }
-  #lock form { background:#fff; border-radius:16px; padding:26px; width:100%; max-width:360px; box-shadow:0 20px 50px rgba(15,23,42,.12); }
-  #lock input { width:100%; font-size:20px; padding:12px; border:1px solid #cbd5e1; border-radius:10px; margin:12px 0; letter-spacing:4px; }
+  .row .ms { margin-left:auto; font-size:11.5px; }
+  .foot { display:flex; align-items:center; gap:10px; margin-top:10px; }
+  .btn { border:0; background:var(--forest); color:#fff; border-radius:999px; padding:9px 15px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+  .btn.ghost { background:transparent; color:var(--forest); border:1px solid var(--line); }
+  .btn.sm { padding:6px 12px; font-size:13px; }
+  .muted { color:var(--mute); font-size:12.5px; line-height:1.45; }
+  .timeline { display:flex; gap:2px; margin:8px 0 4px; height:30px; align-items:flex-end; }
+  .timeline i { flex:1; border-radius:3px; background:var(--paper-deep); height:100%; }
+  .timeline i.ok { background:#9CC9B0; } .timeline i.ko { background:#E3A196; }
+  .big2 { font-family:var(--display); font-size:22px; font-weight:600; margin:2px 0 2px; }
+  .hist .row { font-size:12.5px; }
+  .toggle { display:flex; align-items:center; gap:12px; cursor:pointer; user-select:none; }
+  .sw { width:48px; height:28px; border-radius:99px; background:var(--paper-deep); position:relative; flex:none; transition:.2s; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:var(--shadow); transition:.2s; }
+  .sw.on { background:var(--green); } .sw.on::after { left:23px; }
+  .w-robot, .w-notif { grid-column:span 1; }
+  #localBrokers { display:none; }
+  @media (max-width: 860px) { .grid { grid-template-columns:1fr 1fr; } .w-eleves, .w-site, .w-robot, .w-notif { grid-column:span 2; grid-row:auto; } }
+  #lock { position:fixed; inset:0; background:var(--paper); z-index:30; display:flex; align-items:center; justify-content:center; padding:20px; }
+  #lock form { background:var(--surface); border:1px solid var(--line); border-radius:24px; padding:28px; width:100%; max-width:360px; box-shadow:var(--shadow); }
+  #lock input { width:100%; font-size:20px; padding:12px; border:1px solid var(--line); border-radius:14px; margin:12px 0; letter-spacing:4px; background:#fff; }
   #lock .msg { color:var(--red); font-size:14px; min-height:18px; }
 </style>
 </head>
 <body>
 <div id="lock">
   <form id="lockForm">
-    <div style="font-size:21px;font-weight:700">Surveillance de Clio</div>
-    <div style="color:#64748b;font-size:14px;margin-top:4px">Code professeur</div>
+    <div style="font-family:var(--display);font-size:24px;font-weight:600">Surveillance</div>
+    <div style="color:var(--mute);font-size:14px;margin-top:4px">Code professeur</div>
     <input id="code" type="password" inputmode="numeric" autocomplete="off" required>
     <div class="msg" id="lockMsg"></div>
     <button class="btn" style="width:100%">Ouvrir</button>
@@ -66,49 +99,59 @@
 </div>
 
 <header>
+  <div class="mark"><img src="../icon.svg" alt=""></div>
   <h1>Surveillance</h1>
   <div class="tabs">
-    <button class="tab on" data-tab="etat">État du site</button>
+    <button class="tab on" data-tab="etat">Accueil</button>
     <button class="tab" data-tab="eleves">Élèves en direct</button>
   </div>
   <div class="spacer"></div>
-  <span class="pill" id="notifPill">Notifications Clio : désactivées</span>
-  <a href="../#/library">Retour à Clio</a>
+  <a class="back" href="../#/library">Retour à Clio</a>
 </header>
 
 <section id="view-etat">
-  <div class="hero wait" id="hero"><div class="big" id="heroIcon">…</div><div><b id="heroTitle">Vérification en cours</b><span id="heroSub">Je teste chaque page et chaque serveur.</span></div></div>
+  <div class="grid">
+    <div class="w w-eleves">
+      <h2>Élèves en ligne</h2>
+      <div class="count">
+        <div class="ring">
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(247,242,231,.12)" stroke-width="12"/><circle id="ringIdle" cx="60" cy="60" r="52" fill="none" stroke="#D9A441" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 999"/><circle id="ringOn" cx="60" cy="60" r="52" fill="none" stroke="#7FC4A0" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 999"/></svg>
+          <div class="n" id="nOn">–</div>
+        </div>
+        <div class="leg">
+          <div><i style="background:#7FC4A0"></i><b id="nActive">0</b>actifs</div>
+          <div><i style="background:#D9A441"></i><b id="nIdle">0</b>inactifs</div>
+          <div style="font-size:12px;opacity:.6" id="eleveState">Connexion…</div>
+        </div>
+      </div>
+      <div class="acts" id="acts"></div>
+      <div class="names" id="names"></div>
+      <div class="spark"><svg id="spark" viewBox="0 0 300 56" preserveAspectRatio="none"></svg><div class="cap"><span>il y a 1 h</span><span>maintenant</span></div></div>
+      <button class="btn go" id="goEleves">Voir les élèves</button>
+    </div>
 
-  <div class="cols">
-    <div class="card">
-      <h2>Vérification depuis cet appareil</h2>
-      <div id="localPages"></div>
-      <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
-        <button class="btn" id="checkNow">Vérifier maintenant</button>
-        <span class="muted" id="localWhen"></span>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Accès de classe (serveurs)</h2>
+    <div class="w w-site">
+      <h2>Le site</h2>
+      <div class="status"><div class="badge" id="heroIcon">…</div><div><b id="heroTitle">Vérification…</b><span id="heroSub">Je teste chaque page.</span></div></div>
+      <div class="pages" id="localPages"></div>
       <div id="localBrokers"></div>
-      <p class="muted">Ils sont trois en parallèle : Clio continue tant qu’un seul répond.</p>
+      <div class="foot"><button class="btn ghost sm" id="checkNow">Vérifier</button><span class="muted" id="localWhen"></span></div>
     </div>
-    <div class="card">
-      <h2>Robot GitHub (toutes les 15 min)</h2>
-      <div id="robotWhen" class="muted">Lecture des derniers passages…</div>
+
+    <div class="w w-robot">
+      <h2>Robot GitHub · toutes les 15 min</h2>
+      <div id="robotWhen" class="muted">Lecture…</div>
       <div class="timeline" id="timeline"></div>
-      <div class="muted" style="display:flex;justify-content:space-between"><span>il y a 12 h</span><span>maintenant</span></div>
-      <div class="hist" id="hist" style="margin-top:10px"></div>
+      <div class="muted" style="display:flex;justify-content:space-between;font-size:11px"><span>il y a 12 h</span><span>maintenant</span></div>
+      <div class="hist" id="hist" style="margin-top:6px"></div>
     </div>
-    <div class="card">
+
+    <div class="w w-notif">
       <h2>Notifications</h2>
-      <div class="switch"><span class="dot ok"></span>ntfy sur ton téléphone : toujours actif, même Clio fermé</div>
-      <div class="switch" id="clioNotifRow"><span class="dot" id="clioNotifDot"></span><span id="clioNotifText">Notifications de Clio : désactivées</span></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-        <button class="btn" id="enableNotif">Activer les notifications Clio</button>
-        <button class="btn ghost" id="testNotif">Tester</button>
-      </div>
-      <p class="muted" id="notifHelp">Clio te prévient quand une page tombe ou revient, et quand le robot GitHub signale un problème, tant que Clio est ouvert (même en arrière-plan). Sur iPad, ajoute d’abord Clio à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil ») et ouvre-le depuis l’icône.</p>
+      <div class="toggle" id="enableNotif"><div class="sw" id="clioNotifDot"></div><div><div style="font-weight:600;font-size:15px">Notifications de Clio</div><div class="muted" id="clioNotifText">désactivées</div></div></div>
+      <div class="row" style="margin-top:10px"><span class="dot ok"></span>ntfy sur ton téléphone : toujours actif</div>
+      <div class="foot"><button class="btn ghost sm" id="testNotif">Tester</button></div>
+      <p class="muted" id="notifHelp" style="margin:8px 0 0">Actives tant que Clio est ouvert. Sur iPad : ajoute Clio à l’écran d’accueil et ouvre-le depuis l’icône.</p>
     </div>
   </div>
 </section>
@@ -141,10 +184,8 @@
   function notifOn() { return canNotif && Notification.permission === 'granted' && localStorage.getItem('clio.surv.notif') === '1'; }
   function renderNotif() {
     const on = notifOn();
-    $('#clioNotifDot').className = 'dot ' + (on ? 'ok' : '');
-    $('#clioNotifText').textContent = 'Notifications de Clio : ' + (on ? 'activées' : (canNotif && Notification.permission === 'denied' ? 'bloquées dans les réglages du navigateur' : 'désactivées'));
-    $('#notifPill').textContent = 'Notifications Clio : ' + (on ? 'activées' : 'désactivées');
-    $('#enableNotif').textContent = on ? 'Désactiver les notifications Clio' : 'Activer les notifications Clio';
+    $('#clioNotifDot').className = 'sw' + (on ? ' on' : '');
+    $('#clioNotifText').textContent = on ? 'activées' : (canNotif && Notification.permission === 'denied' ? 'bloquées dans les réglages du navigateur' : 'désactivées');
     if (!canNotif) $('#notifHelp').textContent = 'Ce navigateur ne permet pas les notifications. Sur iPad : ajoute Clio à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »), ouvre-le depuis l’icône, puis reviens ici.';
   }
   async function notify(title, body) {
@@ -193,7 +234,7 @@
   function rowHtml(name, r) {
     const cls = !r ? '' : (!r.ok ? 'ko' : (r.ms > 4000 ? 'slow' : 'ok'));
     const txt = !r ? '…' : (!r.ok ? 'ne répond pas' : r.ms + ' ms');
-    return '<div class="row"><span class="dot ' + cls + '"></span>' + esc(name) + '<span class="ms">' + txt + '</span></div>';
+    return '<div class="row"><span class="dot ' + cls + '"></span><span class="nm">' + esc(name) + '</span><span class="ms">' + (r && r.ok ? '' : txt) + '</span></div>';
   }
   function renderLocal() {
     $('#localPages').innerHTML = PAGES.map(([n]) => rowHtml(n, S.pages[n])).join('');
@@ -202,12 +243,12 @@
   let checking = false;
   async function runCheck() {
     if (checking) return; checking = true;
-    $('#checkNow').textContent = 'Vérification…';
+    $('#checkNow').textContent = '…';
     S.pages = {}; S.brokers = {}; renderLocal();
     await Promise.all(PAGES.map(async ([n, p]) => { let r = await checkPage(p); if (!r.ok) r = await checkPage(p); S.pages[n] = r; renderLocal(); }));
     await Promise.all(BROKERS.map(async ([n, u]) => { S.brokers[n] = await checkBroker(u); renderLocal(); }));
     $('#localWhen').textContent = 'Fait à ' + hhmm(Date.now());
-    $('#checkNow').textContent = 'Vérifier maintenant';
+    $('#checkNow').textContent = 'Vérifier';
     checking = false;
     evaluate('Cet appareil');
   }
@@ -217,13 +258,12 @@
     const down = PAGES.filter(([n]) => S.pages[n] && !S.pages[n].ok).map(([n]) => n);
     const bDown = BROKERS.filter(([n]) => S.brokers[n] && !S.brokers[n].ok).map(([n]) => n);
     if (bDown.length === BROKERS.length) down.push('Accès de classe (les 3 serveurs)');
-    const hero = $('#hero');
     if (!down.length) {
-      hero.className = 'hero ok'; $('#heroIcon').textContent = '✓';
-      $('#heroTitle').textContent = 'Clio fonctionne';
-      $('#heroSub').textContent = 'Toutes les pages répondent' + (bDown.length ? ', ' + bDown.length + ' serveur de classe sur 3 en panne (sans effet pour les élèves)' : ' et les 3 serveurs de classe aussi') + '.';
+      $('#heroIcon').className = 'badge ok'; $('#heroIcon').textContent = '✓';
+      $('#heroTitle').textContent = 'Tout fonctionne';
+      $('#heroSub').textContent = 'Les ' + PAGES.length + ' pages répondent.';
     } else {
-      hero.className = 'hero ko'; $('#heroIcon').textContent = '!';
+      $('#heroIcon').className = 'badge ko'; $('#heroIcon').textContent = '!';
       $('#heroTitle').textContent = 'Problème détecté';
       $('#heroSub').textContent = 'Ne répond pas : ' + down.join(', ') + '.';
     }
@@ -245,7 +285,7 @@
   function renderRobot() {
     if (!robotRuns.length) { $('#robotWhen').textContent = 'Pas encore de passage enregistré (le premier arrive dans les 15 minutes).'; $('#timeline').innerHTML = ''; $('#hist').innerHTML = ''; return; }
     const last = robotRuns[robotRuns.length - 1];
-    $('#robotWhen').innerHTML = 'Dernier passage ' + ago(Date.now() - last.t) + ' : ' + (last.ok ? '<b style="color:var(--green)">tout fonctionne</b>' : '<b style="color:var(--red)">' + esc(last.down) + '</b>');
+    $('#robotWhen').innerHTML = '<div class="big2" style="color:' + (last.ok ? 'var(--green)' : 'var(--red)') + '">' + (last.ok ? 'Tout va bien' : esc(last.down)) + '</div>Dernier passage ' + ago(Date.now() - last.t);
     const now = Date.now(), span = 12 * 3600 * 1000, n = 48;
     const slots = Array.from({ length: n }, () => null);
     robotRuns.forEach((r) => { const i = Math.floor((r.t - (now - span)) / (span / n)); if (i >= 0 && i < n) slots[i] = (slots[i] === false ? false : r.ok); });
@@ -253,7 +293,7 @@
     const changes = []; let prev = null;
     robotRuns.forEach((r) => { const k = r.ok ? '' : r.down; if (prev !== null && k !== prev) changes.push(r); prev = k; });
     $('#hist').innerHTML = changes.length
-      ? changes.slice(-6).reverse().map((r) => '<div class="row"><span class="dot ' + (r.ok ? 'ok' : 'ko') + '"></span>' + hhmm(r.t) + ' · ' + (r.ok ? 'tout refonctionne' : esc(r.down)) + '</div>').join('')
+      ? changes.slice(-3).reverse().map((r) => '<div class="row"><span class="dot ' + (r.ok ? 'ok' : 'ko') + '"></span>' + hhmm(r.t) + ' · ' + (r.ok ? 'tout refonctionne' : esc(r.down)) + '</div>').join('')
       : '<div class="muted">Aucun incident ces 12 dernières heures.</div>';
   }
   async function loadRobot() {
@@ -278,19 +318,56 @@
     const el = b.dataset.tab === 'eleves';
     $('#view-etat').style.display = el ? 'none' : 'block';
     $('#view-eleves').style.display = el ? 'block' : 'none';
-    if (el && !$('#view-eleves iframe')) $('#view-eleves').innerHTML = '<iframe src="../suivi/?embed=1" title="Élèves en direct"></iframe>';
     history.replaceState(null, '', el ? '#eleves' : '#etat');
   });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
 
-  if (window.top !== window.self) { const a = document.querySelector('header a[href^="../#"]'); if (a) a.remove(); }
+  /* ---------- élèves (via la page Suivi, chargée en fond) ---------- */
+  const HKEY = 'clio.surv.hist';
+  let hist = []; try { hist = JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) {}
+  let lastSample = 0;
+  function sample(n) {
+    const now = Date.now();
+    if (now - lastSample < 30000 && hist.length) { hist[hist.length - 1].n = Math.max(hist[hist.length - 1].n, n); }
+    else { hist.push({ t: now, n }); lastSample = now; }
+    hist = hist.filter((h) => now - h.t < 3600000);
+    try { localStorage.setItem(HKEY, JSON.stringify(hist)); } catch (e) {}
+    drawSpark();
+  }
+  function drawSpark() {
+    const now = Date.now(), W = 300, H = 56;
+    if (!hist.length) { $('#spark').innerHTML = ''; return; }
+    const max = Math.max(4, ...hist.map((h) => h.n));
+    const pts = hist.map((h) => [W * (1 - (now - h.t) / 3600000), H - 4 - (H - 10) * h.n / max]);
+    pts.push([W, pts[pts.length - 1][1]]);
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    $('#spark').innerHTML = '<path d="' + line + ' L' + W + ' ' + H + ' L' + pts[0][0].toFixed(1) + ' ' + H + ' Z" fill="rgba(217,164,65,.18)"/><path d="' + line + '" fill="none" stroke="#D9A441" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+  }
+  const C = 2 * Math.PI * 52;
+  window.addEventListener('message', (ev) => {
+    const d = ev.data; if (!d || d.type !== 'clio-suivi') return;
+    const idle = d.on - d.active;
+    $('#nOn').textContent = d.on; $('#nActive').textContent = d.active; $('#nIdle').textContent = idle;
+    const tot = Math.max(d.on, 1);
+    $('#ringOn').setAttribute('stroke-dasharray', (d.on ? C * d.active / tot : 0) + ' ' + C);
+    $('#ringIdle').setAttribute('stroke-dasharray', (d.on ? C : 0) + ' ' + C);
+    $('#ringOn').style.opacity = d.active ? 1 : 0; $('#ringIdle').style.opacity = d.on ? 1 : 0;
+    $('#eleveState').textContent = d.ready ? (d.on ? 'en direct' : 'personne pour l’instant') : 'Connexion…';
+    const ks = Object.keys(d.acts || {}).sort((a, b) => d.acts[b] - d.acts[a]);
+    $('#acts').innerHTML = ks.slice(0, 5).map((k) => '<div class="act"><div class="l"><span>' + esc(k) + '</span><b>' + d.acts[k] + '</b></div><div class="b"><span style="width:' + Math.round(100 * d.acts[k] / tot) + '%"></span></div></div>').join('');
+    const col = { on: '#7FC4A0', idle: '#D9A441', hid: '#A9A08E' };
+    $('#names').innerHTML = (d.names || []).slice(0, 24).map((x) => '<span><i style="background:' + (col[x.k] || '#A9A08E') + '"></i>' + esc(x.n) + '</span>').join('');
+    if (d.ready) sample(d.on);
+  });
+  $('#goEleves').onclick = () => document.querySelector('[data-tab="eleves"]').click();
 
   /* ---------- démarrage ---------- */
   function unlock(code) {
     $('#lock').remove();
     try { sessionStorage.setItem('kleo_teacher', '1'); sessionStorage.setItem('clio.suivi.code', code); } catch (e) {}
-    renderNotif(); renderLocal(); runCheck(); loadRobot(); listenRobot();
+    renderNotif(); renderLocal(); runCheck(); loadRobot(); listenRobot(); drawSpark();
+    $('#view-eleves').innerHTML = '<iframe src="../suivi/?embed=1" title="Élèves en direct"></iframe>';
     setInterval(runCheck, 120000);
     setInterval(renderRobot, 30000);
     if (location.hash === '#eleves') document.querySelector('[data-tab="eleves"]').click();
