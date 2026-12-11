@@ -1,0 +1,104 @@
+name: Surveillance Clio
+
+# Vérifie toutes les 15 minutes que Clio et ses activités répondent,
+# ainsi que les serveurs de l'accès de classe. Notification ntfy
+# quand quelque chose tombe, puis quand tout revient.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: surveillance-clio
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      NTFY: https://ntfy.sh/lucas-hark-5e58d33ec2
+      ETAT: https://ntfy.sh/clio-etat-7d3f9a1c
+    steps:
+      - name: Etat precedent
+        uses: actions/cache/restore@v4
+        with:
+          path: etat.txt
+          key: clio-etat-${{ github.run_id }}
+          restore-keys: clio-etat-
+
+      - name: Verification
+        id: check
+        shell: bash
+        run: |
+          set -u
+          PAGES=(
+            "Clio|https://louskyfly.github.io/kleo/|HG-EMC"
+            "Espace eleves|https://louskyfly.github.io/kleo/eleves/|"
+            "Suivi en direct|https://louskyfly.github.io/kleo/suivi/|Suivi"
+            "Monument aux morts|https://louskyfly.github.io/kleo/projects/monument-montpellier/|"
+            "Habiter les littoraux|https://louskyfly.github.io/kleo/projects/habiter-littoraux/|"
+            "Mystere en Egypte|https://louskyfly.github.io/mystere-en-egypte/|"
+            "Cites grecques|https://louskyfly.github.io/enquete-cites-grecques/|"
+            "Regimes totalitaires|https://louskyfly.github.io/enquete-regimes-totalitaires/|"
+          )
+          BROKERS=(
+            "EMQX|https://broker.emqx.io:8084/mqtt"
+            "HiveMQ|https://broker.hivemq.com:8884/mqtt"
+            "Mosquitto|https://test.mosquitto.org:8081/mqtt"
+          )
+          check_page() {
+            local url="$1" want="$2" code body
+            body=$(curl -sL --max-time 20 -w '\n%{http_code}' "$url?nocache=$RANDOM") || return 1
+            code=$(tail -n1 <<<"$body")
+            [ "$code" = "200" ] || return 1
+            [ -z "$want" ] || grep -q "$want" <<<"$body" || return 1
+          }
+          check_broker() {
+            local code
+            code=$(curl -s --http1.1 -o /dev/null --max-time 5 -w '%{http_code}' \
+              -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+              -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Sec-WebSocket-Protocol: mqtt' "$1")
+            [ "$code" = "101" ]
+          }
+          down=()
+          for p in "${PAGES[@]}"; do
+            IFS='|' read -r name url want <<<"$p"
+            if ! check_page "$url" "$want"; then
+              sleep 45
+              check_page "$url" "$want" || down+=("$name")
+            fi
+          done
+          bdown=()
+          for b in "${BROKERS[@]}"; do
+            IFS='|' read -r name url <<<"$b"
+            check_broker "$url" || { sleep 20; check_broker "$url" || bdown+=("$name"); }
+          done
+          # Les serveurs de classe sont en triple : alerte seulement si tous sont tombés.
+          if [ ${#bdown[@]} -ge 3 ]; then down+=("Acces de classe (les 3 serveurs)"); fi
+          now=$(IFS=', '; echo "${down[*]:-}")
+          prev=$(cat etat.txt 2>/dev/null || echo "")
+          echo "Avant : [$prev]  Maintenant : [$now]  Serveurs en panne : [${bdown[*]:-}]"
+          if [ "$now" != "$prev" ]; then
+            if [ -n "$now" ]; then
+              curl -s -H "Title: Clio : probleme detecte" -H "Priority: high" -H "Tags: warning" \
+                -d "Ne repond plus : $now" "$NTFY" >/dev/null
+            else
+              curl -s -H "Title: Clio : tout refonctionne" -H "Tags: white_check_mark" \
+                -d "Toutes les pages et l'acces de classe repondent de nouveau." "$NTFY" >/dev/null
+            fi
+          fi
+          echo "$now" > etat.txt
+          # Etat detaille pour l'onglet Surveillance de Clio (sujet ntfy silencieux).
+          okp=(); for p in "${PAGES[@]}"; do IFS='|' read -r name url want <<<"$p"; okp+=("\"$name\":$([[ " ${down[*]:-} " == *"$name"* ]] && echo false || echo true)"); done
+          okb=(); for b in "${BROKERS[@]}"; do IFS='|' read -r name url <<<"$b"; okb+=("\"$name\":$([[ " ${bdown[*]:-} " == *"$name"* ]] && echo false || echo true)"); done
+          json="{\"t\":$(date +%s),\"ok\":$([ -z "$now" ] && echo true || echo false),\"pages\":{$(IFS=,; echo "${okp[*]}")},\"brokers\":{$(IFS=,; echo "${okb[*]}")},\"down\":\"$now\"}"
+          echo "$json"
+          curl -s -H "Priority: min" -H "Title: etat" -d "$json" "$ETAT" >/dev/null || true
+
+      - name: Sauver l'etat
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: etat.txt
+          key: clio-etat-${{ github.run_id }}
