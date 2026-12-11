@@ -25,6 +25,14 @@
     { id: '5e', label: '5e' },
     { id: '3e', label: '3e' }
   ];
+  const STUDENT_CLASSES = [
+    { id: '6e-a', level: '6e', label: '6e A' },
+    { id: '6e-b', level: '6e', label: '6e B' },
+    { id: '5e-a', level: '5e', label: '5e A' },
+    { id: '5e-b', level: '5e', label: '5e B' },
+    { id: '3e-a', level: '3e', label: '3e A' },
+    { id: '3e-b', level: '3e', label: '3e B' }
+  ];
   const subjectFilters = { histoire: 'all', geo: 'all' };
   const PROJECT_URL_VERSION = '20261206b';
   const SESSIONS_DB = 'https://sync-3626f-default-rtdb.europe-west1.firebasedatabase.app/enquete-regimes-totalitaires/sessions';
@@ -1035,8 +1043,9 @@
   function studentManifest() {
     const current = studentDraft || ((window.KleoLive && KleoLive.studentsState) ? KleoLive.studentsState() : null);
     const levels = {};
-    STUDENT_LEVELS.forEach((level) => {
-      levels[level.id] = { open: current?.levels?.[level.id]?.open !== false };
+    STUDENT_CLASSES.forEach((cls) => {
+      const cur = current?.levels?.[cls.id] || current?.levels?.[cls.level];
+      levels[cls.id] = { open: cur?.open !== false, label: cur?.label || cls.label };
     });
     const experiences = {};
     (D.PROJECTS || []).forEach((project) => {
@@ -1066,17 +1075,18 @@
     const projects = D.PROJECTS || [];
     const manifest = studentManifest();
 
-    const levelCards = STUDENT_LEVELS.map((level) => {
-      const open = manifest.levels[level.id].open !== false;
-      const list = projects.filter((project) => project.level === level.id);
+    const levelCards = STUDENT_CLASSES.map((cls) => {
+      const info = manifest.levels[cls.id] || { open: true, label: cls.label };
+      const open = info.open !== false;
+      const list = projects.filter((project) => project.level === cls.level);
       const visible = list.filter((project) => manifest.experiences[project.id]?.visible !== false).length;
-      const url = studentLevelUrl(level.id);
+      const url = studentLevelUrl(cls.id);
       return `<article class="student-level${open ? '' : ' is-closed'}">
         <div class="student-level-top">
-          <span class="student-level-name">${esc(level.label)}</span>
+          <input class="student-class-input" data-student-class-label="${esc(cls.id)}" value="${esc(info.label || cls.label)}" aria-label="Nom de la classe" spellcheck="false">
           <span class="badge ${open ? 'is-open' : 'is-closed'}">${open ? 'Lien ouvert' : 'Lien fermé'}</span>
         </div>
-        <p class="student-level-count">${visible} expérience${visible > 1 ? 's' : ''} visible${visible > 1 ? 's' : ''}${list.length ? ` sur ${list.length}` : ''}</p>
+        <p class="student-level-count">${esc(cls.level)} · ${visible} expérience${visible > 1 ? 's' : ''} visible${visible > 1 ? 's' : ''}${list.length ? ` sur ${list.length}` : ''}</p>
         <p class="student-link">${esc(url)}</p>
         <div class="student-level-actions">
           <button type="button" class="btn btn-ghost btn-sm" data-student-copy="${esc(level.id)}"${studentBusy ? ' disabled' : ''}>Copier</button>
@@ -1116,6 +1126,16 @@
       <div class="student-exp-list">${expRows || '<p class="meta">Aucune expérience dans la bibliothèque.</p>'}</div>
       <p class="meta tiny">Les changements sont publiés en quelques secondes. Le lien élève reste une commodité de classe : il ne protège pas des données sensibles.</p>
     </section>`;
+
+    $$('[data-student-class-label]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const manifest = studentManifest();
+        const id = inp.dataset.studentClassLabel;
+        if (!manifest.levels[id]) return;
+        manifest.levels[id].label = inp.value.trim() || id;
+        publishStudentManifest(manifest, 'Nom de classe enregistré.', 'Publication impossible. Vérifie la connexion.');
+      });
+    });
   }
 
   function sessionBlock(project) {
@@ -1769,7 +1789,7 @@
 
     const studentCopy = t.closest('[data-student-copy]');
     if (studentCopy) {
-      const level = STUDENT_LEVELS.find((item) => item.id === studentCopy.dataset.studentCopy);
+      const level = STUDENT_CLASSES.find((item) => item.id === studentCopy.dataset.studentCopy);
       if (!level) return;
       const url = studentLevelUrl(level.id);
       navigator.clipboard?.writeText(url).then(
@@ -1781,21 +1801,21 @@
 
     const studentQr = t.closest('[data-student-qr]');
     if (studentQr) {
-      const level = STUDENT_LEVELS.find((item) => item.id === studentQr.dataset.studentQr);
+      const level = STUDENT_CLASSES.find((item) => item.id === studentQr.dataset.studentQr);
       if (level) openQrScreen(studentLevelUrl(level.id), `Espace élèves · ${level.label}`);
       return;
     }
 
     const studentOpen = t.closest('[data-student-open]');
     if (studentOpen) {
-      const level = STUDENT_LEVELS.find((item) => item.id === studentOpen.dataset.studentOpen);
+      const level = STUDENT_CLASSES.find((item) => item.id === studentOpen.dataset.studentOpen);
       if (level) window.open(studentLevelUrl(level.id), '_blank', 'noopener');
       return;
     }
 
     const studentLevelToggle = t.closest('[data-student-level-toggle]');
     if (studentLevelToggle) {
-      const level = STUDENT_LEVELS.find((item) => item.id === studentLevelToggle.dataset.studentLevelToggle);
+      const level = STUDENT_CLASSES.find((item) => item.id === studentLevelToggle.dataset.studentLevelToggle);
       if (!level) return;
       const manifest = studentManifest();
       const next = manifest.levels[level.id].open === false;
