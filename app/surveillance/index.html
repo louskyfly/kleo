@@ -444,7 +444,7 @@
     $('#lock').remove();
     try { sessionStorage.setItem('kleo_teacher', '1'); sessionStorage.setItem('clio.suivi.code', code); } catch (e) {}
     renderNotif(); renderLocal(); runCheck(); loadRobot(); listenRobot(); drawSpark();
-    $('#view-eleves').innerHTML = '<iframe src="../suivi/?embed=1" title="Élèves en direct"></iframe>';
+    $('#view-eleves').innerHTML = '<iframe src="../suivi/?embed=1&v=20261211c" title="Élèves en direct"></iframe>';
     setInterval(runCheck, 120000);
     setInterval(renderRobot, 30000);
     if (location.hash === '#eleves') document.querySelector('[data-tab="eleves"]').click();

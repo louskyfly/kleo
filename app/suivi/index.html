@@ -386,7 +386,7 @@
   $('#wallBtn').onclick = () => {
     S.wall = !S.wall; document.body.classList.toggle('wall', S.wall);
     $('#wallBtn').textContent = S.wall ? 'Liste des élèves' : 'Mosaïque des écrans';
-    try { localStorage.setItem('clio.suivi.wall', S.wall ? '1' : '0'); } catch (e) {}
+    try { localStorage.setItem('clio.suivi.view', S.wall ? 'wall' : 'list'); } catch (e) {}
     render(); sendWatch(true);
   };
   $('#boardBtn').onclick = () => setBoard(!S.board);
@@ -399,7 +399,8 @@
     sendWatch(true); render();
     setTimeout(() => { render(); document.querySelectorAll('.thumb[data-id]').forEach((t) => drawThumb(t.dataset.id)); if (S.watching) drawModal(); b.textContent = '↻ Actualiser'; b.disabled = false; }, 2500);
   };
-  try { if (localStorage.getItem('clio.suivi.wall') === '1') $('#wallBtn').click(); } catch (e) {}
+  // Les ecrans en direct s'affichent par defaut ; la liste reste accessible.
+  try { if (localStorage.getItem('clio.suivi.view') !== 'list') $('#wallBtn').click(); } catch (e) { $('#wallBtn').click(); }
   setInterval(() => { render(); if (S.watching) drawModal(); }, 3000);
   setInterval(() => {
     document.querySelectorAll('[data-badge]').forEach((b) => {
