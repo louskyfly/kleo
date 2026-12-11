@@ -106,6 +106,7 @@
     <button class="tab" data-tab="eleves">Élèves en direct</button>
   </div>
   <div class="spacer"></div>
+  <button class="back" id="reloadAll" style="cursor:pointer;font:inherit;font-size:14px">↻ Actualiser</button>
   <a class="back" href="../#/library">Retour à Clio</a>
 </header>
 
@@ -360,6 +361,12 @@
     $('#names').innerHTML = (d.names || []).slice(0, 24).map((x) => '<span><i style="background:' + (col[x.k] || '#A9A08E') + '"></i>' + esc(x.n) + '</span>').join('');
     if (d.ready) sample(d.on);
   });
+  $('#reloadAll').onclick = () => {
+    const f = $('#view-eleves iframe');
+    if (f && $('#view-eleves').style.display === 'block') { try { f.contentWindow.document.getElementById('refreshBtn').click(); } catch (e) { f.src = f.src; } }
+    else if (f) f.src = f.src;
+    runCheck(); loadRobot();
+  };
   $('#goEleves').onclick = () => document.querySelector('[data-tab="eleves"]').click();
 
   /* ---------- démarrage ---------- */

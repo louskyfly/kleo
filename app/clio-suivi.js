@@ -120,7 +120,7 @@
           if (ids === 'all' || ids.indexOf(ID) >= 0) {
             const was = st.watchUntil > Date.now();
             st.watchUntil = Math.max(st.watchUntil, Date.now() + Math.min(40000, Math.max(0, Number(data.until) - Number(data.now || Date.now()))));
-            if (!was) { st.lastShot = ''; screenshot(); }
+            if (!was || data.force) { st.lastShot = ''; screenshot(); }
           }
         }
       });

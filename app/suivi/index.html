@@ -28,7 +28,15 @@
   .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
   .btn.small { padding:6px 10px; font-size:13px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; }
-  .wall .grid { grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); }
+  .wall .grid { grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; cursor:pointer; display:flex; flex-direction:column; box-shadow:0 1px 2px rgba(21,36,32,.05),0 8px 22px -16px rgba(21,36,32,.35); }
+  .tile.off { opacity:.5; }
+  .tile .thumb { height:auto; aspect-ratio:4/3; border:0; border-radius:0; }
+  .tile .tbar { display:flex; align-items:center; gap:8px; padding:8px 12px 6px; }
+  .tile .name { font-size:15px; }
+  .tile .pct { font-size:12px; color:var(--mute); font-weight:600; }
+  .tile .prog { margin:0 12px 10px; height:5px; }
+  @media (max-width:700px) { .wall .grid { grid-template-columns:1fr 1fr; } }
   .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px; display:flex; box-shadow:0 1px 2px rgba(21,36,32,.05),0 8px 22px -16px rgba(21,36,32,.35); flex-direction:column; gap:7px; }
   .card.off { opacity:.55; }
   .top { display:flex; align-items:center; gap:8px; }
@@ -85,7 +93,8 @@
 <main id="main">
   <div class="bar" id="filters"></div>
   <div class="bar">
-    <button class="btn ghost" id="wallBtn">Voir tous les écrans</button>
+    <button class="btn" id="wallBtn">Mosaïque des écrans</button>
+    <button class="btn ghost" id="refreshBtn">↻ Actualiser</button>
     <label class="chip" style="cursor:pointer"><input type="checkbox" id="showOff"> Afficher les élèves partis</label>
     <div class="spacer"></div>
     <div class="legend"><span><i style="background:var(--green)"></i>Actif</span><span><i style="background:var(--orange)"></i>Inactif +2 min</span><span><i style="background:var(--grey)"></i>Onglet caché</span><span><i style="background:var(--red)"></i>Déconnecté</span></div>
@@ -227,14 +236,14 @@
   const ago = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); if (s < 60) return s + ' s'; const m = Math.round(s / 60); if (m < 60) return m + ' min'; return Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
 
   /* ---------- watch ---------- */
-  function sendWatch() {
+  function sendWatch(force) {
     let ids = null;
     if (S.wall) ids = 'all'; else if (S.watching) ids = [S.watching];
     if (!ids) return;
-    const p = JSON.stringify({ ids, until: Date.now() + 25000, now: Date.now() });
+    const p = JSON.stringify({ ids, until: Date.now() + 25000, now: Date.now(), force: force === true });
     S.clients.forEach((c) => { if (c && c.connected) try { c.publish(T_WATCH, p, { qos: 0 }); } catch (e) {} });
   }
-  setInterval(sendWatch, 10000);
+  setInterval(() => sendWatch(false), 10000);
 
   /* ---------- rendu ---------- */
   let raf = 0;
@@ -278,6 +287,13 @@
   function card(s) {
     const [k, color, label] = status(s);
     const pct = s.t ? Math.round(100 * s.f / s.t) : 0;
+    if (S.wall) {
+      return '<div class="tile ' + (k === 'off' ? 'off' : '') + '" data-view="' + esc(s.id) + '">'
+        + '<div class="thumb" data-id="' + esc(s.id) + '"><div class="wait">Chargement de l’écran…</div></div>'
+        + '<div class="tbar"><span class="dot" style="background:' + color + '" title="' + label + '"></span><span class="name">' + esc(s.n || 'Sans prénom') + '</span><span class="pct">' + pct + ' %</span></div>'
+        + '<div class="prog"><span style="width:' + pct + '%"></span></div>'
+        + '</div>';
+    }
     return '<div class="card ' + (k === 'off' ? 'off' : '') + '">'
       + '<div class="top"><span class="dot" style="background:' + color + '" title="' + label + '"></span><span class="name">' + esc(s.n || 'Prénom pas encore saisi') + '</span>'
       + '<button class="btn small" data-view="' + esc(s.id) + '">Écran</button></div>'
@@ -335,9 +351,20 @@
   $('#showOff').onchange = render;
   $('#wallBtn').onclick = () => {
     S.wall = !S.wall; document.body.classList.toggle('wall', S.wall);
-    $('#wallBtn').textContent = S.wall ? 'Masquer les écrans' : 'Voir tous les écrans';
-    render(); sendWatch();
+    $('#wallBtn').textContent = S.wall ? 'Liste des élèves' : 'Mosaïque des écrans';
+    try { localStorage.setItem('clio.suivi.wall', S.wall ? '1' : '0'); } catch (e) {}
+    render(); sendWatch(true);
   };
+  $('#refreshBtn').onclick = () => {
+    const b = $('#refreshBtn'); b.textContent = '↻ Actualisation…'; b.disabled = true;
+    Object.keys(S.students).forEach((id) => { if (Date.now() - S.students[id].seen > OFFLINE_MS) delete S.students[id]; });
+    document.querySelectorAll('.thumb[data-id]').forEach((t) => { t.dataset.at = ''; });
+    S.clients.forEach((c) => { try { if (c && !c.connected) c.reconnect(); } catch (e) {} });
+    if (S.watching) $('#stage').dataset.at = '';
+    sendWatch(true); render();
+    setTimeout(() => { render(); document.querySelectorAll('.thumb[data-id]').forEach((t) => drawThumb(t.dataset.id)); if (S.watching) drawModal(); b.textContent = '↻ Actualiser'; b.disabled = false; }, 2500);
+  };
+  try { if (localStorage.getItem('clio.suivi.wall') === '1') $('#wallBtn').click(); } catch (e) {}
   setInterval(() => { render(); if (S.watching) drawModal(); }, 3000);
 
   if (/[?&]embed=1/.test(location.search)) { const a = document.querySelector('header a'); if (a) a.remove(); document.querySelector('header h1').textContent = 'Élèves en direct'; }
