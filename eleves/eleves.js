@@ -47,8 +47,22 @@
   }
 
   function projectUrl(project) {
-    if (/^https?:\/\//i.test(project.url)) return project.url;
-    try { return new URL('../' + project.url, location.href).href; } catch (e) { return project.url; }
+    let url;
+    if (/^https?:\/\//i.test(project.url)) url = project.url;
+    else {
+      try { url = new URL('../' + project.url, location.href).href; } catch (e) { return project.url; }
+    }
+    try {
+      const hash = location.hash || '';
+      const hashQuery = hash.indexOf('?') >= 0 ? new URLSearchParams(hash.slice(hash.indexOf('?') + 1)).get('classe') : null;
+      const code = new URLSearchParams(location.search).get('classe') || hashQuery;
+      if (code) {
+        const u = new URL(url);
+        u.searchParams.set('classe', code);
+        return u.href;
+      }
+    } catch (e) {}
+    return url;
   }
 
   function allProjectsFor(levelId) {
