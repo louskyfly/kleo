@@ -85,6 +85,38 @@
   .w-board.on .btn { background:#fff; color:#B8542F; }
   #localBrokers { display:none; }
   @media (max-width: 860px) { .grid { grid-template-columns:1fr 1fr; } .w-eleves, .w-site, .w-robot, .w-notif, .w-board { grid-column:span 2; grid-row:auto; } }
+
+  /* --- mise en page plein écran (iPad paysage et ordinateur) : tout visible sans défiler --- */
+  @media (min-width: 900px) and (min-height: 640px) {
+    html, body { height:100%; overflow:hidden; }
+    header { padding:12px 22px 4px; }
+    #view-etat { flex:1; min-height:0; max-width:none; padding:10px 22px 18px; overflow:hidden; }
+    .grid { height:100%; grid-template-columns:1.25fr 1fr 1fr; grid-template-rows:auto 1fr; gap:14px; }
+    .w { padding:16px 18px; display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+    .w-eleves { grid-column:1; grid-row:1 / span 2; }
+    .w-board { grid-column:2; grid-row:1; }
+    .w-site { grid-column:3; grid-row:1 / span 2; }
+    .w-robot { grid-column:2; grid-row:2; }
+    .w-notif { display:none; }
+    .w h2 { margin-bottom:8px; }
+    .ring { width:130px; height:130px; } .ring .n { font-size:54px; }
+    .acts { margin-top:14px; overflow:hidden; }
+    .names { flex:1; min-height:30px; overflow:hidden; align-content:flex-start; }
+    .spark { flex:none; }
+    .spark svg { height:70px; }
+    .status span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .notif-mini b + span { white-space:nowrap; }
+    .w-eleves .go { margin-top:12px; }
+    .pages { grid-template-columns:1fr; gap:0; margin-top:12px; }
+    .row { padding:5px 0; font-size:13.5px; }
+    .w-site .foot { margin-top:auto; padding-top:10px; }
+    .notif-mini { display:flex !important; }
+    .w-robot .hist { overflow:hidden; }
+    .w-robot .timeline { flex:1; min-height:30px; max-height:140px; height:auto; margin:12px 0 4px; }
+    .w-robot .timeline i { border-radius:4px; }
+  }
+  .notif-mini { display:none; align-items:center; gap:10px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); font-size:13.5px; cursor:pointer; }
+  .notif-mini .sw { width:40px; height:24px; } .notif-mini .sw::after { width:18px; height:18px; } .notif-mini .sw.on::after { left:19px; }
   #lock { position:fixed; inset:0; background:var(--paper); z-index:30; display:flex; align-items:center; justify-content:center; padding:20px; }
   #lock form { background:var(--surface); border:1px solid var(--line); border-radius:24px; padding:28px; width:100%; max-width:360px; box-shadow:var(--shadow); }
   #lock input { width:100%; font-size:20px; padding:12px; border:1px solid var(--line); border-radius:14px; margin:12px 0; letter-spacing:4px; background:#fff; }
@@ -148,6 +180,7 @@
       <div class="pages" id="localPages"></div>
       <div id="localBrokers"></div>
       <div class="foot"><button class="btn ghost sm" id="checkNow">Vérifier</button><span class="muted" id="localWhen"></span></div>
+      <div class="notif-mini" id="notifMini"><div class="sw" id="notifMiniSw"></div><div><b>Notifications de Clio</b> · <span id="notifMiniTxt" class="x">désactivées</span><div class="muted">ntfy sur ton téléphone : toujours actif</div></div><button class="btn ghost sm" id="testNotif2" style="margin-left:auto">Tester</button></div>
     </div>
 
     <div class="w w-robot">
@@ -198,6 +231,7 @@
     const on = notifOn();
     $('#clioNotifDot').className = 'sw' + (on ? ' on' : '');
     $('#clioNotifText').textContent = on ? 'activées' : (canNotif && Notification.permission === 'denied' ? 'bloquées dans les réglages du navigateur' : 'désactivées');
+    $('#notifMiniSw').className = 'sw' + (on ? ' on' : ''); $('#notifMiniTxt').textContent = on ? 'activées' : (canNotif && Notification.permission === 'denied' ? 'bloquées' : 'désactivées');
     if (!canNotif) $('#notifHelp').textContent = 'Ce navigateur ne permet pas les notifications. Sur iPad : ajoute Clio à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »), ouvre-le depuis l’icône, puis reviens ici.';
   }
   async function notify(title, body) {
@@ -216,6 +250,7 @@
     renderNotif();
     if (p === 'granted') notify('Clio', 'Notifications activées. Je te préviens si quelque chose tombe.');
   };
+  $('#notifMini').onclick = (e) => { if (e.target.closest('#testNotif2')) { $('#testNotif').click(); return; } $('#enableNotif').click(); };
   $('#testNotif').onclick = async () => {
     if (notifOn()) notify('Clio : test', 'Les notifications de Clio fonctionnent.');
     try { await fetch(NTFY, { method: 'POST', headers: { Title: 'Clio : test' }, body: 'Les notifications ntfy de Clio fonctionnent.' }); } catch (e) {}
@@ -369,7 +404,8 @@
     const ks = Object.keys(d.acts || {}).sort((a, b) => d.acts[b] - d.acts[a]);
     $('#acts').innerHTML = ks.slice(0, 5).map((k) => '<div class="act"><div class="l"><span>' + esc(k) + '</span><b>' + d.acts[k] + '</b></div><div class="b"><span style="width:' + Math.round(100 * d.acts[k] / tot) + '%"></span></div></div>').join('');
     const col = { on: '#7FC4A0', idle: '#D9A441', hid: '#A9A08E' };
-    $('#names').innerHTML = (d.names || []).slice(0, 24).map((x) => '<span><i style="background:' + (col[x.k] || '#A9A08E') + '"></i>' + esc(x.n) + '</span>').join('');
+    $('#names').innerHTML = (d.names || []).slice(0, 40).map((x) => '<span><i style="background:' + (col[x.k] || '#A9A08E') + '"></i>' + esc(x.n) + '</span>').join('');
+    fitNames(d.on);
     if (d.ready) sample(d.on);
     boardState(!!d.board);
   });
@@ -379,6 +415,17 @@
     else if (f) f.src = f.src;
     runCheck(); loadRobot();
   };
+  function fitNames(total) {
+    const box = $('#names'); const chips = [...box.children]; if (!chips.length) return;
+    const maxB = box.getBoundingClientRect().bottom;
+    let hidden = 0;
+    chips.forEach((c) => { if (c.getBoundingClientRect().bottom > maxB + 1) { c.remove(); hidden++; } });
+    hidden += Math.max(0, total - chips.length);
+    if (hidden) {
+      const more = document.createElement('span'); more.textContent = '+' + hidden; more.style.fontWeight = '700'; box.appendChild(more);
+      while (more.getBoundingClientRect().bottom > maxB + 1 && box.children.length > 1) { box.removeChild(more.previousElementSibling); hidden++; more.textContent = '+' + hidden; }
+    }
+  }
   let boardOn = false;
   function boardState(on) {
     boardOn = on; document.querySelector('.w-board').classList.toggle('on', on);
