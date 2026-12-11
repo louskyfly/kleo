@@ -272,6 +272,7 @@
     ]
   }, {
     id: 'proj_regimes',
+    inAppEditor: true,
     tools: ['journal', 'carte'],
     title: 'URSS de Staline / Allemagne nazie',
     subtitle: 'Le contrôle de troisième, en binôme',
