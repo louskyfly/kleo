@@ -1475,7 +1475,7 @@
   /* ------------------------------------------------------------
      Navigation
      ------------------------------------------------------------ */
-  const SCREENS = ['library', 'import', 'generate', 'editor', 'prof', 'correction', 'settings', 'outils', 'journal', 'carte'];
+  const SCREENS = ['library', 'import', 'generate', 'editor', 'prof', 'correction', 'settings', 'outils', 'journal', 'carte', 'surveillance'];
   function parseHash() { return location.hash.replace(/^#\/?/, '') || 'library'; }
 
   function teacherAuthed() { return sessionStorage.getItem('kleo_teacher') === '1'; }
@@ -1518,6 +1518,7 @@
       if (window.KleoCorrection) KleoCorrection.show(state.correctionArg || arg || '');
     }
     if (name === 'settings') renderSettings();
+    if (name === 'surveillance') { const f = $('#surveillance-frame'); if (f && !f.getAttribute('src')) f.setAttribute('src', 'surveillance/' + (arg === 'eleves' ? '#eleves' : '')); }
     if (window.KleoTools) {
       if (name === 'outils') KleoTools.mount('outils', arg);
       if (name === 'journal') KleoTools.mount('journal', arg);
