@@ -284,8 +284,6 @@
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
 
-  if (window.top !== window.self) { const a = document.querySelector('header a[href^="../#"]'); if (a) a.remove(); }
-
   /* ---------- démarrage ---------- */
   function unlock(code) {
     $('#lock').remove();
