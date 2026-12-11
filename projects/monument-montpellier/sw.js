@@ -1,5 +1,5 @@
 /* Cache hors ligne de l'enquete - Le monument aux morts de Montpellier */
-const BUILD = "20261111121504";
+const BUILD = "20261211090000";
 const CACHE = "enquete-monument-" + BUILD;
 const CORE = [
   "./",

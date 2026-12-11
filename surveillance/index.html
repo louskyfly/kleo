@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Clio · Surveillance</title>
+<link rel="icon" href="../icon.svg">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --ink:#0f172a; --mute:#64748b; --line:#e2e8f0; --blue:#2563eb; --green:#16a34a; --orange:#ea580c; --red:#dc2626; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); display:flex; flex-direction:column; }
+  header { background:#0f172a; color:#fff; padding:12px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:19px; margin:0; }
+  header a { color:#cbd5e1; font-size:14px; }
+  .tabs { display:flex; gap:6px; margin-left:10px; }
+  .tab { background:rgba(255,255,255,.08); color:#e2e8f0; border:0; border-radius:10px; padding:8px 14px; font-size:15px; cursor:pointer; }
+  .tab.on { background:#fff; color:#0f172a; font-weight:600; }
+  .spacer { flex:1; }
+  .pill { font-size:13px; padding:5px 10px; border-radius:999px; background:rgba(255,255,255,.1); }
+  #view-etat { padding:20px; max-width:1100px; margin:0 auto; width:100%; overflow:auto; }
+  #view-eleves { flex:1; display:none; }
+  #view-eleves iframe { width:100%; height:100%; border:0; display:block; }
+  .hero { border-radius:16px; padding:20px 22px; color:#fff; display:flex; align-items:center; gap:16px; margin-bottom:18px; }
+  .hero.ok { background:linear-gradient(135deg,#15803d,#16a34a); }
+  .hero.ko { background:linear-gradient(135deg,#b91c1c,#dc2626); }
+  .hero.wait { background:linear-gradient(135deg,#475569,#64748b); }
+  .hero b { font-size:22px; display:block; }
+  .hero span { font-size:14px; opacity:.9; }
+  .big { font-size:38px; }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .card h2 { font-size:16px; margin:0 0 10px; }
+  .row { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #f1f5f9; font-size:15px; }
+  .row:first-of-type { border-top:0; }
+  .dot { width:11px; height:11px; border-radius:50%; flex:none; background:#cbd5e1; }
+  .dot.ok { background:var(--green); } .dot.ko { background:var(--red); } .dot.slow { background:var(--orange); }
+  .row .ms { margin-left:auto; color:var(--mute); font-size:13px; }
+  .btn { border:0; background:var(--blue); color:#fff; border-radius:10px; padding:10px 14px; font-size:15px; font-weight:600; cursor:pointer; }
+  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .muted { color:var(--mute); font-size:13px; line-height:1.45; }
+  .hist { font-size:14px; }
+  .hist .row { font-size:14px; }
+  .timeline { display:flex; gap:2px; margin:6px 0 4px; height:26px; }
+  .timeline i { flex:1; border-radius:3px; background:#e2e8f0; }
+  .timeline i.ok { background:#86efac; } .timeline i.ko { background:#fca5a5; }
+  .switch { display:flex; align-items:center; gap:10px; padding:8px 0; font-size:15px; }
+  #lock { position:fixed; inset:0; background:var(--bg); z-index:30; display:flex; align-items:center; justify-content:center; padding:20px; }
+  #lock form { background:#fff; border-radius:16px; padding:26px; width:100%; max-width:360px; box-shadow:0 20px 50px rgba(15,23,42,.12); }
+  #lock input { width:100%; font-size:20px; padding:12px; border:1px solid #cbd5e1; border-radius:10px; margin:12px 0; letter-spacing:4px; }
+  #lock .msg { color:var(--red); font-size:14px; min-height:18px; }
+</style>
+</head>
+<body>
+<div id="lock">
+  <form id="lockForm">
+    <div style="font-size:21px;font-weight:700">Surveillance de Clio</div>
+    <div style="color:#64748b;font-size:14px;margin-top:4px">Code professeur</div>
+    <input id="code" type="password" inputmode="numeric" autocomplete="off" required>
+    <div class="msg" id="lockMsg"></div>
+    <button class="btn" style="width:100%">Ouvrir</button>
+  </form>
+</div>
+
+<header>
+  <h1>Surveillance</h1>
+  <div class="tabs">
+    <button class="tab on" data-tab="etat">État du site</button>
+    <button class="tab" data-tab="eleves">Élèves en direct</button>
+  </div>
+  <div class="spacer"></div>
+  <span class="pill" id="notifPill">Notifications Clio : désactivées</span>
+  <a href="../#/library">Retour à Clio</a>
+</header>
+
+<section id="view-etat">
+  <div class="hero wait" id="hero"><div class="big" id="heroIcon">…</div><div><b id="heroTitle">Vérification en cours</b><span id="heroSub">Je teste chaque page et chaque serveur.</span></div></div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Vérification depuis cet appareil</h2>
+      <div id="localPages"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+        <button class="btn" id="checkNow">Vérifier maintenant</button>
+        <span class="muted" id="localWhen"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Accès de classe (serveurs)</h2>
+      <div id="localBrokers"></div>
+      <p class="muted">Ils sont trois en parallèle : Clio continue tant qu’un seul répond.</p>
+    </div>
+    <div class="card">
+      <h2>Robot GitHub (toutes les 15 min)</h2>
+      <div id="robotWhen" class="muted">Lecture des derniers passages…</div>
+      <div class="timeline" id="timeline"></div>
+      <div class="muted" style="display:flex;justify-content:space-between"><span>il y a 12 h</span><span>maintenant</span></div>
+      <div class="hist" id="hist" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>Notifications</h2>
+      <div class="switch"><span class="dot ok"></span>ntfy sur ton téléphone : toujours actif, même Clio fermé</div>
+      <div class="switch" id="clioNotifRow"><span class="dot" id="clioNotifDot"></span><span id="clioNotifText">Notifications de Clio : désactivées</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn" id="enableNotif">Activer les notifications Clio</button>
+        <button class="btn ghost" id="testNotif">Tester</button>
+      </div>
+      <p class="muted" id="notifHelp">Clio te prévient quand une page tombe ou revient, et quand le robot GitHub signale un problème, tant que Clio est ouvert (même en arrière-plan). Sur iPad, ajoute d’abord Clio à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil ») et ouvre-le depuis l’icône.</p>
+    </div>
+  </div>
+</section>
+
+<section id="view-eleves"></section>
+
+<script src="../vendor/mqtt.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TEACHER_HASH = '49a796ba';
+  function codeHash(v) { let h = 0x811c9dc5; const str = String(v).trim(); for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16); }
+  const ETAT = 'https://ntfy.sh/clio-etat-7d3f9a1c';
+  const NTFY = 'https://ntfy.sh/lucas-hark-5e58d33ec2';
+  const ORIGIN = 'https://louskyfly.github.io';
+  const PAGES = [
+    ['Clio', '/kleo/'], ['Espace élèves', '/kleo/eleves/'], ['Suivi en direct', '/kleo/suivi/'],
+    ['Monument aux morts', '/kleo/projects/monument-montpellier/'], ['Habiter les littoraux', '/kleo/projects/habiter-littoraux/'],
+    ['Mystère en Égypte', '/mystere-en-egypte/'], ['Cités grecques', '/enquete-cites-grecques/'], ['Régimes totalitaires', '/enquete-regimes-totalitaires/']
+  ];
+  const BROKERS = [['EMQX', 'wss://broker.emqx.io:8084/mqtt'], ['HiveMQ', 'wss://broker.hivemq.com:8884/mqtt'], ['Mosquitto', 'wss://test.mosquitto.org:8081/mqtt']];
+  const S = { pages: {}, brokers: {}, robot: null, lastDown: null, notif: false };
+  const ago = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); if (s < 60) return 'il y a ' + s + ' s'; const m = Math.round(s / 60); if (m < 60) return 'il y a ' + m + ' min'; return 'il y a ' + Math.floor(m / 60) + ' h ' + (m % 60); };
+  const hhmm = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+  /* ---------- notifications Clio ---------- */
+  const canNotif = 'Notification' in window;
+  function notifOn() { return canNotif && Notification.permission === 'granted' && localStorage.getItem('clio.surv.notif') === '1'; }
+  function renderNotif() {
+    const on = notifOn();
+    $('#clioNotifDot').className = 'dot ' + (on ? 'ok' : '');
+    $('#clioNotifText').textContent = 'Notifications de Clio : ' + (on ? 'activées' : (canNotif && Notification.permission === 'denied' ? 'bloquées dans les réglages du navigateur' : 'désactivées'));
+    $('#notifPill').textContent = 'Notifications Clio : ' + (on ? 'activées' : 'désactivées');
+    $('#enableNotif').textContent = on ? 'Désactiver les notifications Clio' : 'Activer les notifications Clio';
+    if (!canNotif) $('#notifHelp').textContent = 'Ce navigateur ne permet pas les notifications. Sur iPad : ajoute Clio à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »), ouvre-le depuis l’icône, puis reviens ici.';
+  }
+  async function notify(title, body) {
+    if (!notifOn()) return;
+    try {
+      const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      if (reg && reg.showNotification) { reg.showNotification(title, { body, icon: '../icon-192.png', tag: 'clio-surv' }); return; }
+    } catch (e) {}
+    try { new Notification(title, { body, icon: '../icon-192.png' }); } catch (e) {}
+  }
+  $('#enableNotif').onclick = async () => {
+    if (!canNotif) { renderNotif(); return; }
+    if (notifOn()) { localStorage.setItem('clio.surv.notif', '0'); renderNotif(); return; }
+    const p = await Notification.requestPermission();
+    if (p === 'granted') localStorage.setItem('clio.surv.notif', '1');
+    renderNotif();
+    if (p === 'granted') notify('Clio', 'Notifications activées. Je te préviens si quelque chose tombe.');
+  };
+  $('#testNotif').onclick = async () => {
+    if (notifOn()) notify('Clio : test', 'Les notifications de Clio fonctionnent.');
+    try { await fetch(NTFY, { method: 'POST', headers: { Title: 'Clio : test' }, body: 'Les notifications ntfy de Clio fonctionnent.' }); } catch (e) {}
+    $('#testNotif').textContent = 'Envoyé'; setTimeout(() => { $('#testNotif').textContent = 'Tester'; }, 2500);
+  };
+
+  /* ---------- vérification locale ---------- */
+  async function checkPage(path) {
+    const t0 = performance.now();
+    try {
+      const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 12000);
+      const r = await fetch(ORIGIN + path + '?surv=' + Date.now(), { cache: 'no-store', signal: ctrl.signal });
+      clearTimeout(to);
+      return { ok: r.ok, ms: Math.round(performance.now() - t0), code: r.status };
+    } catch (e) { return { ok: false, ms: null, code: 0 }; }
+  }
+  function checkBroker(url) {
+    return new Promise((res) => {
+      if (typeof mqtt === 'undefined') return res({ ok: false });
+      const t0 = performance.now(); let done = false;
+      let c;
+      const fin = (ok) => { if (done) return; done = true; try { c && c.end(true); } catch (e) {} res({ ok, ms: ok ? Math.round(performance.now() - t0) : null }); };
+      try { c = mqtt.connect(url, { clientId: 'clio-surv-' + Math.random().toString(16).slice(2, 8), connectTimeout: 8000, reconnectPeriod: 0 }); } catch (e) { return fin(false); }
+      c.on('connect', () => fin(true)); c.on('error', () => fin(false));
+      setTimeout(() => fin(false), 9000);
+    });
+  }
+  function rowHtml(name, r) {
+    const cls = !r ? '' : (!r.ok ? 'ko' : (r.ms > 4000 ? 'slow' : 'ok'));
+    const txt = !r ? '…' : (!r.ok ? 'ne répond pas' : r.ms + ' ms');
+    return '<div class="row"><span class="dot ' + cls + '"></span>' + esc(name) + '<span class="ms">' + txt + '</span></div>';
+  }
+  function renderLocal() {
+    $('#localPages').innerHTML = PAGES.map(([n]) => rowHtml(n, S.pages[n])).join('');
+    $('#localBrokers').innerHTML = BROKERS.map(([n]) => rowHtml(n, S.brokers[n])).join('');
+  }
+  let checking = false;
+  async function runCheck() {
+    if (checking) return; checking = true;
+    $('#checkNow').textContent = 'Vérification…';
+    S.pages = {}; S.brokers = {}; renderLocal();
+    await Promise.all(PAGES.map(async ([n, p]) => { let r = await checkPage(p); if (!r.ok) r = await checkPage(p); S.pages[n] = r; renderLocal(); }));
+    await Promise.all(BROKERS.map(async ([n, u]) => { S.brokers[n] = await checkBroker(u); renderLocal(); }));
+    $('#localWhen').textContent = 'Fait à ' + hhmm(Date.now());
+    $('#checkNow').textContent = 'Vérifier maintenant';
+    checking = false;
+    evaluate('Cet appareil');
+  }
+  $('#checkNow').onclick = runCheck;
+
+  function evaluate(source) {
+    const down = PAGES.filter(([n]) => S.pages[n] && !S.pages[n].ok).map(([n]) => n);
+    const bDown = BROKERS.filter(([n]) => S.brokers[n] && !S.brokers[n].ok).map(([n]) => n);
+    if (bDown.length === BROKERS.length) down.push('Accès de classe (les 3 serveurs)');
+    const hero = $('#hero');
+    if (!down.length) {
+      hero.className = 'hero ok'; $('#heroIcon').textContent = '✓';
+      $('#heroTitle').textContent = 'Clio fonctionne';
+      $('#heroSub').textContent = 'Toutes les pages répondent' + (bDown.length ? ', ' + bDown.length + ' serveur de classe sur 3 en panne (sans effet pour les élèves)' : ' et les 3 serveurs de classe aussi') + '.';
+    } else {
+      hero.className = 'hero ko'; $('#heroIcon').textContent = '!';
+      $('#heroTitle').textContent = 'Problème détecté';
+      $('#heroSub').textContent = 'Ne répond pas : ' + down.join(', ') + '.';
+    }
+    const key = down.join(',');
+    if (S.lastDown !== null && key !== S.lastDown) {
+      if (key) notify('Clio : problème détecté', 'Ne répond pas : ' + down.join(', '));
+      else notify('Clio : tout refonctionne', 'Toutes les pages répondent de nouveau.');
+    }
+    S.lastDown = key;
+  }
+
+  /* ---------- robot GitHub (via ntfy) ---------- */
+  function parseRobot(lines) {
+    const out = [];
+    lines.split('\n').forEach((l) => { if (!l.trim()) return; try { const m = JSON.parse(l); if (m.event === 'message') { const d = JSON.parse(m.message); d.t = (d.t || m.time) * 1000; out.push(d); } } catch (e) {} });
+    return out.sort((a, b) => a.t - b.t);
+  }
+  let robotRuns = [];
+  function renderRobot() {
+    if (!robotRuns.length) { $('#robotWhen').textContent = 'Pas encore de passage enregistré (le premier arrive dans les 15 minutes).'; $('#timeline').innerHTML = ''; $('#hist').innerHTML = ''; return; }
+    const last = robotRuns[robotRuns.length - 1];
+    $('#robotWhen').innerHTML = 'Dernier passage ' + ago(Date.now() - last.t) + ' : ' + (last.ok ? '<b style="color:var(--green)">tout fonctionne</b>' : '<b style="color:var(--red)">' + esc(last.down) + '</b>');
+    const now = Date.now(), span = 12 * 3600 * 1000, n = 48;
+    const slots = Array.from({ length: n }, () => null);
+    robotRuns.forEach((r) => { const i = Math.floor((r.t - (now - span)) / (span / n)); if (i >= 0 && i < n) slots[i] = (slots[i] === false ? false : r.ok); });
+    $('#timeline').innerHTML = slots.map((s) => '<i class="' + (s === null ? '' : s ? 'ok' : 'ko') + '"></i>').join('');
+    const changes = []; let prev = null;
+    robotRuns.forEach((r) => { const k = r.ok ? '' : r.down; if (prev !== null && k !== prev) changes.push(r); prev = k; });
+    $('#hist').innerHTML = changes.length
+      ? changes.slice(-6).reverse().map((r) => '<div class="row"><span class="dot ' + (r.ok ? 'ok' : 'ko') + '"></span>' + hhmm(r.t) + ' · ' + (r.ok ? 'tout refonctionne' : esc(r.down)) + '</div>').join('')
+      : '<div class="muted">Aucun incident ces 12 dernières heures.</div>';
+  }
+  async function loadRobot() {
+    try { const r = await fetch(ETAT + '/json?poll=1&since=12h', { cache: 'no-store' }); robotRuns = parseRobot(await r.text()); renderRobot(); } catch (e) { $('#robotWhen').textContent = 'Historique indisponible pour le moment.'; }
+  }
+  function listenRobot() {
+    try {
+      const es = new EventSource(ETAT + '/sse');
+      es.onmessage = (ev) => {
+        const runs = parseRobot(ev.data); if (!runs.length) return;
+        const r = runs[0]; const prev = robotRuns[robotRuns.length - 1];
+        robotRuns.push(r); renderRobot();
+        if (!r.ok && (!prev || prev.ok || prev.down !== r.down)) notify('Clio : le robot GitHub signale un problème', 'Ne répond pas : ' + r.down);
+        if (r.ok && prev && !prev.ok) notify('Clio : tout refonctionne', 'Le robot GitHub voit tout en ordre.');
+      };
+    } catch (e) {}
+  }
+
+  /* ---------- onglets ---------- */
+  document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
+    const el = b.dataset.tab === 'eleves';
+    $('#view-etat').style.display = el ? 'none' : 'block';
+    $('#view-eleves').style.display = el ? 'block' : 'none';
+    if (el && !$('#view-eleves iframe')) $('#view-eleves').innerHTML = '<iframe src="../suivi/?embed=1" title="Élèves en direct"></iframe>';
+    history.replaceState(null, '', el ? '#eleves' : '#etat');
+  });
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+
+  /* ---------- démarrage ---------- */
+  function unlock(code) {
+    $('#lock').remove();
+    try { sessionStorage.setItem('kleo_teacher', '1'); sessionStorage.setItem('clio.suivi.code', code); } catch (e) {}
+    renderNotif(); renderLocal(); runCheck(); loadRobot(); listenRobot();
+    setInterval(runCheck, 120000);
+    setInterval(renderRobot, 30000);
+    if (location.hash === '#eleves') document.querySelector('[data-tab="eleves"]').click();
+  }
+  $('#lockForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('#code').value.trim();
+    if (codeHash(v) !== TEACHER_HASH) { $('#lockMsg').textContent = 'Code incorrect.'; return; }
+    unlock(v);
+  });
+  try { const c = sessionStorage.getItem('clio.suivi.code'); if (c && codeHash(c) === TEACHER_HASH) unlock(c); } catch (e) {}
+})();
+</script>
+</body>
+</html>
