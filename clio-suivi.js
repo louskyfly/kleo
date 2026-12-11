@@ -34,6 +34,7 @@
   const T_HB = ROOT + '/hb';
   const T_WATCH = ROOT + '/watch';
   const T_SCREEN = ROOT + '/screen/';
+  const T_BOARD = ROOT + '/board';
 
   // Pas de suivi pour le prof, ni dans un apercu integre.
   try {
@@ -103,6 +104,30 @@
     } catch (e) {}
   }
 
+  /* ---------------- yeux au tableau ---------------- */
+  let boardUntil = 0, boardEl = null, boardTimer = 0;
+  function onBoard(d) {
+    if (!d) return;
+    if (!d.on) { boardUntil = 0; hideBoard(); return; }
+    boardUntil = Date.now() + Math.min(40000, Math.max(0, Number(d.until) - Number(d.now || Date.now())));
+    showBoard(String(d.msg || '').slice(0, 140));
+  }
+  function showBoard(msg) {
+    if (!boardEl) {
+      boardEl = document.createElement('div');
+      boardEl.setAttribute('data-clio-suivi', '');
+      boardEl.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#0F2B26;color:#F7F2E7;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;font-family:Georgia,"Iowan Old Style",serif;user-select:none';
+      boardEl.innerHTML = '<div style="font-size:96px;line-height:1;margin-bottom:20px">👀</div><div style="font-size:44px;font-weight:600">Les yeux au tableau</div><div data-m style="font-size:22px;margin-top:14px;opacity:.85;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"></div>';
+      ['click', 'keydown', 'touchstart', 'wheel'].forEach((ev) => boardEl.addEventListener(ev, (e) => { e.stopPropagation(); e.preventDefault(); }, { passive: false }));
+      document.body.appendChild(boardEl);
+      try { document.activeElement && document.activeElement.blur(); } catch (e) {}
+    }
+    boardEl.querySelector('[data-m]').textContent = msg || 'Pose ton crayon et regarde le professeur.';
+    clearInterval(boardTimer);
+    boardTimer = setInterval(() => { if (Date.now() > boardUntil) hideBoard(); }, 1000);
+  }
+  function hideBoard() { clearInterval(boardTimer); if (boardEl) { boardEl.remove(); boardEl = null; } }
+
   function start() {
     BROKERS.forEach((url) => {
       let c;
@@ -110,10 +135,11 @@
         c = mqtt.connect(url, { clientId: 'clio-s-' + ID + '-' + Math.random().toString(16).slice(2, 6), clean: true, connectTimeout: 6000, reconnectPeriod: 6000 });
       } catch (e) { return; }
       st.clients.push(c);
-      c.on('connect', () => { c.subscribe([T_KEY, T_WATCH], { qos: 0 }); heartbeat(); });
+      c.on('connect', () => { c.subscribe([T_KEY, T_WATCH, T_BOARD], { qos: 0 }); heartbeat(); });
       c.on('message', (topic, payload) => {
         let data; try { data = JSON.parse(payload.toString()); } catch (e) { return; }
         if (topic === T_KEY) onKey(data);
+        else if (topic === T_BOARD) onBoard(data);
         else if (topic === T_WATCH) {
           if (!data || !data.until) return;
           const ids = data.ids || [];

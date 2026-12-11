@@ -24,7 +24,7 @@
   .tab { background:transparent; color:var(--ink); border:0; border-radius:999px; padding:8px 16px; font:inherit; font-size:14px; font-weight:500; cursor:pointer; }
   .tab.on { background:var(--surface); box-shadow:var(--shadow); font-weight:600; }
   .spacer { flex:1; }
-  header a.back { color:var(--forest); font-size:14px; font-weight:600; text-decoration:none; padding:8px 14px; border:1px solid var(--line); border-radius:999px; background:var(--surface); }
+  header .back { color:var(--forest); font-size:14px; font-weight:600; text-decoration:none; padding:8px 14px; border:1px solid var(--line); border-radius:999px; background:var(--surface); }
   #view-etat { padding:14px 24px 40px; max-width:1180px; margin:0 auto; width:100%; overflow:auto; }
   #view-eleves { flex:1; display:none; }
   #view-eleves iframe { width:100%; height:100%; border:0; display:block; }
@@ -79,8 +79,12 @@
   .sw::after { content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:var(--shadow); transition:.2s; }
   .sw.on { background:var(--green); } .sw.on::after { left:23px; }
   .w-robot, .w-notif { grid-column:span 1; }
+  .w-board { grid-column:span 2; }
+  .w-board.on { background:#B8542F; color:#fff; border-color:#B8542F; }
+  .w-board.on h2, .w-board.on .muted { color:rgba(255,255,255,.85); }
+  .w-board.on .btn { background:#fff; color:#B8542F; }
   #localBrokers { display:none; }
-  @media (max-width: 860px) { .grid { grid-template-columns:1fr 1fr; } .w-eleves, .w-site, .w-robot, .w-notif { grid-column:span 2; grid-row:auto; } }
+  @media (max-width: 860px) { .grid { grid-template-columns:1fr 1fr; } .w-eleves, .w-site, .w-robot, .w-notif, .w-board { grid-column:span 2; grid-row:auto; } }
   #lock { position:fixed; inset:0; background:var(--paper); z-index:30; display:flex; align-items:center; justify-content:center; padding:20px; }
   #lock form { background:var(--surface); border:1px solid var(--line); border-radius:24px; padding:28px; width:100%; max-width:360px; box-shadow:var(--shadow); }
   #lock input { width:100%; font-size:20px; padding:12px; border:1px solid var(--line); border-radius:14px; margin:12px 0; letter-spacing:4px; background:#fff; }
@@ -129,6 +133,13 @@
       <div class="names" id="names"></div>
       <div class="spark"><svg id="spark" viewBox="0 0 300 56" preserveAspectRatio="none"></svg><div class="cap"><span>il y a 1 h</span><span>maintenant</span></div></div>
       <button class="btn go" id="goEleves">Voir les élèves</button>
+    </div>
+
+    <div class="w w-board">
+      <h2>Yeux au tableau</h2>
+      <p class="muted" style="margin:0 0 12px" id="boardTxt">Couvre l’écran de tous les élèves connectés.</p>
+      <input id="boardMsg" maxlength="140" placeholder="Message (facultatif)" style="width:100%;font:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:10px">
+      <button class="btn" id="boardBtn" style="width:100%;padding:14px;font-size:16px">👀 Yeux au tableau</button>
     </div>
 
     <div class="w w-site">
@@ -360,12 +371,24 @@
     const col = { on: '#7FC4A0', idle: '#D9A441', hid: '#A9A08E' };
     $('#names').innerHTML = (d.names || []).slice(0, 24).map((x) => '<span><i style="background:' + (col[x.k] || '#A9A08E') + '"></i>' + esc(x.n) + '</span>').join('');
     if (d.ready) sample(d.on);
+    boardState(!!d.board);
   });
   $('#reloadAll').onclick = () => {
     const f = $('#view-eleves iframe');
     if (f && $('#view-eleves').style.display === 'block') { try { f.contentWindow.document.getElementById('refreshBtn').click(); } catch (e) { f.src = f.src; } }
     else if (f) f.src = f.src;
     runCheck(); loadRobot();
+  };
+  let boardOn = false;
+  function boardState(on) {
+    boardOn = on; document.querySelector('.w-board').classList.toggle('on', on);
+    $('#boardBtn').textContent = on ? 'Rendre les écrans' : '👀 Yeux au tableau';
+    $('#boardTxt').textContent = on ? 'Les écrans des élèves sont couverts. Ils se libèrent seuls si tu fermes cette page.' : 'Couvre l’écran de tous les élèves connectés.';
+  }
+  $('#boardBtn').onclick = () => {
+    const f = $('#view-eleves iframe'); if (!f) return;
+    f.contentWindow.postMessage({ type: 'clio-board', on: !boardOn, msg: $('#boardMsg').value.trim() }, '*');
+    boardState(!boardOn);
   };
   $('#goEleves').onclick = () => document.querySelector('[data-tab="eleves"]').click();
 

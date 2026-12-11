@@ -53,6 +53,7 @@
   .thumb .wait { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--mute); }
   .empty { text-align:center; color:var(--mute); padding:60px 20px; font-size:16px; }
   h2.group { font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:17px; margin:22px 0 10px; color:#1E4A41; }
+  #boardBtn.on { background:#B8542F; color:#fff; border-color:#B8542F; }
   #modal { position:fixed; inset:0; background:rgba(15,43,38,.97); z-index:20; display:none; flex-direction:column; padding:14px; }
   #modal.on { display:flex; }
   #modal .mh { display:flex; align-items:center; gap:12px; color:#fff; margin-bottom:10px; }
@@ -95,6 +96,7 @@
   <div class="bar">
     <button class="btn" id="wallBtn">Mosaïque des écrans</button>
     <button class="btn ghost" id="refreshBtn">↻ Actualiser</button>
+    <button class="btn ghost" id="boardBtn">👀 Yeux au tableau</button>
     <label class="chip" style="cursor:pointer"><input type="checkbox" id="showOff"> Afficher les élèves partis</label>
     <div class="spacer"></div>
     <div class="legend"><span><i style="background:var(--green)"></i>Actif</span><span><i style="background:var(--orange)"></i>Inactif +2 min</span><span><i style="background:var(--grey)"></i>Onglet caché</span><span><i style="background:var(--red)"></i>Déconnecté</span></div>
@@ -114,7 +116,7 @@
   const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
   const BROKER_NAMES = ['EMQX', 'HiveMQ', 'Mosquitto'];
   const ROOT = 'kleo/live/7d3f9a1c/suivi/v1';
-  const T_KEY = ROOT + '/key', T_HB = ROOT + '/hb', T_WATCH = ROOT + '/watch', T_SCREEN = ROOT + '/screen/';
+  const T_KEY = ROOT + '/key', T_HB = ROOT + '/hb', T_WATCH = ROOT + '/watch', T_SCREEN = ROOT + '/screen/', T_BOARD = ROOT + '/board';
   const TEACHER_HASH = '49a796ba';
   const OFFLINE_MS = 30000, IDLE_S = 120, FORGET_MS = 3 * 3600 * 1000;
 
@@ -236,6 +238,18 @@
   const ago = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); if (s < 60) return s + ' s'; const m = Math.round(s / 60); if (m < 60) return m + ' min'; return Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
 
   /* ---------- watch ---------- */
+  function setBoard(on, msg) {
+    S.board = !!on; if (msg !== undefined) S.boardMsg = msg;
+    const b = $('#boardBtn'); b.classList.toggle('on', S.board); b.textContent = S.board ? '👀 Rendre les écrans' : '👀 Yeux au tableau';
+    sendBoard(); if (!S.board) { setTimeout(sendBoard, 1500); setTimeout(sendBoard, 4000); }
+    render();
+  }
+  function sendBoard() {
+    const p = JSON.stringify(S.board ? { on: true, until: Date.now() + 25000, now: Date.now(), msg: S.boardMsg || '' } : { on: false });
+    S.clients.forEach((c) => { if (c && c.connected) try { c.publish(T_BOARD, p, { qos: 0 }); } catch (e) {} });
+  }
+  setInterval(() => { if (S.board) sendBoard(); }, 8000);
+  window.addEventListener('message', (ev) => { const d = ev.data; if (d && d.type === 'clio-board') setBoard(d.on, d.msg); });
   function sendWatch(force) {
     let ids = null;
     if (S.wall) ids = 'all'; else if (S.watching) ids = [S.watching];
@@ -259,7 +273,7 @@
     $('#nIdle').textContent = online.filter((s) => ['idle', 'hid'].includes(status(s)[0])).length;
     if (window.parent !== window) {
       const ac = {}; online.forEach((s) => { const k = s.ti || s.p || 'Activité'; ac[k] = (ac[k] || 0) + 1; });
-      try { window.parent.postMessage({ type: 'clio-suivi', ready: !!S.ready, on: online.length, active: online.filter((s) => status(s)[0] === 'on').length, acts: ac, names: online.slice(0, 40).map((s) => ({ n: s.n || '?', k: status(s)[0], ti: s.ti || '' })) }, '*'); } catch (e) {}
+      try { window.parent.postMessage({ type: 'clio-suivi', board: !!S.board, ready: !!S.ready, on: online.length, active: online.filter((s) => status(s)[0] === 'on').length, acts: ac, names: online.slice(0, 40).map((s) => ({ n: s.n || '?', k: status(s)[0], ti: s.ti || '' })) }, '*'); } catch (e) {}
     }
 
     const acts = {};
@@ -355,6 +369,7 @@
     try { localStorage.setItem('clio.suivi.wall', S.wall ? '1' : '0'); } catch (e) {}
     render(); sendWatch(true);
   };
+  $('#boardBtn').onclick = () => setBoard(!S.board);
   $('#refreshBtn').onclick = () => {
     const b = $('#refreshBtn'); b.textContent = '↻ Actualisation…'; b.disabled = true;
     Object.keys(S.students).forEach((id) => { if (Date.now() - S.students[id].seen > OFFLINE_MS) delete S.students[id]; });
