@@ -207,27 +207,62 @@ window.KleoCorrection = (() => {
   }
 
   /* ---------------- Contenu des activités ---------------- */
-  async function loadKit(project) {
-    if (st.kits[project.id]) return st.kits[project.id];
-    const cfg = project.copies;
-    if (cfg.kind !== 'regimes') throw new Error('kind');
-    const v = '?v=' + Math.floor(Date.now() / 3600000);
-    const [content, map] = await Promise.all([
-      import(cfg.base + 'content.js' + v),
-      import(cfg.base + 'map.js' + v).catch(() => null)
-    ]);
-    const kit = makeRegimesKit(content, map);
-    try {
-      const saved = await getJson(cfg.root + '/bareme');
-      if (saved) kit.applyBareme(saved);
-    } catch (e) {}
-    st.kits[project.id] = kit;
-    loadTextOverrides(cfg.textsTopic, (overrides) => {
-      kit.applyOverrides(overrides);
-      renderView(true);
+async function loadKit(project) {
+  if (st.kits[project.id]) return st.kits[project.id];
+  const cfg = project.copies;
+  if (cfg.kind !== 'regimes') throw new Error('kind');
+  const v = '?v=' + Math.floor(Date.now() / 3600000);
+  const [content, map] = await Promise.all([
+    import(cfg.base + 'content.js' + v),
+    import(cfg.base + 'map.js' + v).catch(() => null)
+  ]);
+  const overrides = await fetchTextOverrides(cfg.textsTopic);
+  try {
+    const extra = JSON.parse(overrides.__sort_extra || '[]') || [];
+    extra.forEach((item) => {
+      if (item && item.id && !content.SORT_ITEMS.some((x) => x.id === item.id)) content.SORT_ITEMS.push(item);
     });
-    return kit;
+  } catch (e) {}
+  const kit = makeRegimesKit(content, map);
+  try {
+    const saved = await getJson(cfg.root + '/bareme');
+    if (saved) kit.applyBareme(saved);
+  } catch (e) {}
+  st.kits[project.id] = kit;
+  if (Object.keys(overrides).length) {
+    kit.applyOverrides(overrides);
+    renderView(true);
   }
+  return kit;
+}
+
+/** Message MQTT retenu : textes et tuiles ajoutees par le professeur. */
+function fetchTextOverrides(topic) {
+  return new Promise((resolve) => {
+    if (!topic || typeof mqtt === 'undefined') { resolve({}); return; }
+    let best = null;
+    const clients = [];
+    const done = () => {
+      clients.forEach((c) => { try { c.end(true); } catch (e) {} });
+      resolve(best || {});
+    };
+    BROKERS.forEach((url) => {
+      let c;
+      try { c = mqtt.connect(url, { clientId: 'clio-corr-' + Math.random().toString(16).slice(2), clean: true, connectTimeout: 6000, reconnectPeriod: 0 }); } catch (e) { return; }
+      clients.push(c);
+      c.on('connect', () => c.subscribe(topic, { qos: 1 }));
+      c.on('message', (t, payload) => {
+        if (t !== topic) return;
+        try {
+          const data = JSON.parse(payload.toString()) || {};
+          if (!best || String(data.__at || '') > String(best.__at || '')) best = data;
+        } catch (e) {}
+      });
+      c.on('error', () => {});
+    });
+    setTimeout(done, 2500);
+  });
+}
 
   /** Textes modifiés par le professeur dans l'activité (message MQTT retenu). */
   function loadTextOverrides(topic, cb) {
