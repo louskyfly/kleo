@@ -18,18 +18,38 @@
     { id: '3e', label: '3e', kicker: 'Classe de', line: 'Les expériences de troisième, pour réviser, comparer et argumenter.' }
   ];
 
+  const CLASSES = [
+    { id: '6e-a', level: '6e', label: '6e A' },
+    { id: '6e-b', level: '6e', label: '6e B' },
+    { id: '5e-a', level: '5e', label: '5e A' },
+    { id: '5e-b', level: '5e', label: '5e B' },
+    { id: '3e-a', level: '3e', label: '3e A' },
+    { id: '3e-b', level: '3e', label: '3e B' }
+  ];
+
   const state = {
     manifest: null,
     ready: false,
     lastKey: ''
   };
 
-  function levelById(id) {
-    return LEVELS.find((level) => level.id === id) || null;
+  function classById(id) {
+    return CLASSES.find((cls) => cls.id === id) || null;
   }
 
   function manifestLevel(id) {
-    return state.manifest?.levels?.[id] || null;
+    return state.manifest?.levels?.[id] || state.manifest?.levels?.[String(id).split('-')[0]] || null;
+  }
+
+  function levelById(id) {
+    const cls = classById(id);
+    if (cls) {
+      const base = LEVELS.find((level) => level.id === cls.level);
+      if (!base) return null;
+      return { ...base, id: cls.id, level: cls.level, label: manifestLevel(cls.id)?.label || cls.label, kicker: 'Classe de ' + cls.level };
+    }
+    const base = LEVELS.find((level) => level.id === id);
+    return base ? { ...base, level: base.id } : null;
   }
 
   function levelOpen(id) {
@@ -93,8 +113,9 @@
   }
 
   function setActiveLevel(levelId) {
+    const baseLevel = String(levelId || '').split('-')[0];
     $$('.level-nav a').forEach((link) => {
-      const active = link.dataset.levelLink === levelId;
+      const active = link.dataset.levelLink === baseLevel;
       link.classList.toggle('is-on', active);
       if (active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -103,10 +124,10 @@
 
   function levelCard(level) {
     const open = levelOpen(level.id);
-    const list = projectsFor(level.id);
+    const list = projectsFor(level.level);
     const count = list.length;
     const label = count === 0 ? 'Aucune expérience' : `${count} expérience${count > 1 ? 's' : ''}`;
-    return `<a class="level-card level-${esc(level.id)}${open ? '' : ' is-closed'}" href="#/${esc(level.id)}">
+    return `<a class="level-card level-${esc(level.level)}${open ? '' : ' is-closed'}" href="#/${esc(level.id)}">
       <span class="level-card-top">
         <span class="level-label">${esc(level.kicker)}</span>
         <span class="level-status ${open ? 'is-open' : 'is-closed'}"><span class="status-dot"></span>${open ? 'Lien ouvert' : 'Lien fermé'}</span>
@@ -122,7 +143,7 @@
     $('#home-hero').hidden = false;
     $('#level-view').hidden = true;
     const mount = $('#home-levels');
-    if (mount) mount.innerHTML = LEVELS.map(levelCard).join('');
+    if (mount) mount.innerHTML = CLASSES.map((cls) => levelCard(levelById(cls.id))).join('');
     setActiveLevel(null);
   }
 
@@ -175,7 +196,7 @@
       return;
     }
 
-    const all = allProjectsFor(level.id);
+    const all = allProjectsFor(level.level);
     const list = all.filter((project) => projectOpen(project.id));
     const cards = list.length
       ? `<div class="exp-grid">${list.map(projectCard).join('')}</div>`
