@@ -153,7 +153,7 @@
       c.on('error', () => {});
     });
     st.hbTimer = setInterval(heartbeat, 8000);
-    setInterval(() => { if (st.watchUntil > Date.now()) screenshot(); }, 2500);
+    setInterval(() => { if (st.watchUntil > Date.now() && (st.lastInput > (st.lastTry || 0) || Date.now() - (st.lastTry || 0) > 5000)) screenshot(); }, 1000);
   }
 
   /* ---------------- ce que fait l'eleve ---------------- */
@@ -205,7 +205,7 @@
   function changed() {
     st.lastInput = Date.now();
     clearTimeout(st.changeTimer);
-    st.changeTimer = setTimeout(() => { heartbeat(); if (st.watchUntil > Date.now()) screenshot(); }, 1200);
+    st.changeTimer = setTimeout(() => { heartbeat(); if (st.watchUntil > Date.now()) screenshot(); }, 350);
   }
   ['input', 'change', 'click', 'keydown', 'touchstart', 'scroll'].forEach((ev) => addEventListener(ev, changed, { passive: true, capture: true }));
   document.addEventListener('visibilitychange', () => heartbeat());
@@ -246,7 +246,7 @@
   }
   async function screenshot() {
     if (st.busy || !st.aes || !live().length) return;
-    st.busy = true;
+    st.busy = true; st.lastTry = Date.now();
     try {
       let html = snapshotHtml(0.55);
       const key = html.length + ':' + Math.round(scrollY) + ':' + innerWidth;

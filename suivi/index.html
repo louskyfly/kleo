@@ -50,6 +50,11 @@
   .err { font-size:12px; color:var(--red); background:#fef2f2; border-radius:8px; padding:6px 8px; }
   .thumb { position:relative; height:200px; border-radius:10px; overflow:hidden; background:#e2e8f0; border:1px solid var(--line); cursor:pointer; }
   .thumb iframe { position:absolute; top:0; left:0; border:0; transform-origin:0 0; pointer-events:none; background:#fff; }
+  .thumb .live-badge { position:absolute; top:8px; left:8px; z-index:2; background:rgba(184,40,40,.92); color:#fff; font-size:10.5px; font-weight:700; letter-spacing:.06em; padding:3px 7px 3px 6px; border-radius:6px; display:flex; align-items:center; gap:5px; }
+  .thumb .live-badge::before { content:''; width:6px; height:6px; border-radius:50%; background:#fff; animation:blink 1.4s infinite; }
+  .thumb .live-badge.stale { background:rgba(60,60,60,.75); }
+  .thumb .live-badge.stale::before { animation:none; opacity:.6; }
+  @keyframes blink { 50% { opacity:.2; } }
   .thumb .wait { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--mute); }
   .empty { text-align:center; color:var(--mute); padding:60px 20px; font-size:16px; }
   h2.group { font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:17px; margin:22px 0 10px; color:#1E4A41; }
@@ -257,7 +262,7 @@
     const p = JSON.stringify({ ids, until: Date.now() + 25000, now: Date.now(), force: force === true });
     S.clients.forEach((c) => { if (c && c.connected) try { c.publish(T_WATCH, p, { qos: 0 }); } catch (e) {} });
   }
-  setInterval(() => sendWatch(false), 10000);
+  setInterval(() => sendWatch(false), 8000);
 
   /* ---------- rendu ---------- */
   let raf = 0;
@@ -303,7 +308,7 @@
     const pct = s.t ? Math.round(100 * s.f / s.t) : 0;
     if (S.wall) {
       return '<div class="tile ' + (k === 'off' ? 'off' : '') + '" data-view="' + esc(s.id) + '">'
-        + '<div class="thumb" data-id="' + esc(s.id) + '"><div class="wait">Chargement de l’écran…</div></div>'
+        + '<div class="thumb" data-id="' + esc(s.id) + '"><span class="live-badge" data-badge="' + esc(s.id) + '">EN DIRECT</span><div class="wait">Connexion à l’écran…</div></div>'
         + '<div class="tbar"><span class="dot" style="background:' + color + '" title="' + label + '"></span><span class="name">' + esc(s.n || 'Sans prénom') + '</span><span class="pct">' + pct + ' %</span></div>'
         + '<div class="prog"><span style="width:' + pct + '%"></span></div>'
         + '</div>';
@@ -319,19 +324,34 @@
       + '</div>';
   }
   function frame(d, box) {
+    const W = d.w || 1024, H = d.hgt || 768;
+    const fit = () => {
+      const sc = Math.min(box.clientWidth / W, box.clientHeight / H);
+      box.querySelectorAll('iframe').forEach((f) => { f.style.transform = 'scale(' + sc + ')'; f.style.left = Math.max(0, (box.clientWidth - W * sc) / 2) + 'px'; });
+    };
+    const cur = box.querySelector('iframe.live');
+    // Meme page, seul le defilement a change : on fait defiler, sans recharger.
+    if (cur && box._h === d.h && box._w === W) {
+      try { cur.contentWindow.scrollTo({ left: d.sx || 0, top: d.sc || 0, behavior: 'smooth' }); } catch (e) {}
+      return fit;
+    }
+    box._h = d.h; box._w = W;
     const ifr = document.createElement('iframe');
     ifr.setAttribute('sandbox', 'allow-same-origin');
     ifr.setAttribute('scrolling', 'no');
-    ifr.style.width = (d.w || 1024) + 'px';
-    ifr.style.height = (d.hgt || 768) + 'px';
-    ifr.srcdoc = d.h;
-    ifr.onload = () => { try { ifr.contentWindow.scrollTo(d.sx || 0, d.sc || 0); } catch (e) {} };
-    const fit = () => {
-      const sc = Math.min(box.clientWidth / (d.w || 1024), box.clientHeight / (d.hgt || 768));
-      ifr.style.transform = 'scale(' + sc + ')';
-      ifr.style.left = Math.max(0, (box.clientWidth - (d.w || 1024) * sc) / 2) + 'px';
+    ifr.style.width = W + 'px'; ifr.style.height = H + 'px';
+    ifr.style.opacity = cur ? '0' : '1';
+    ifr.onload = () => {
+      try { ifr.contentWindow.scrollTo(d.sx || 0, d.sc || 0); } catch (e) {}
+      // Double tampon : la nouvelle image remplace l'ancienne sans flash blanc.
+      ifr.style.opacity = '1'; ifr.classList.add('live');
+      box.querySelectorAll('iframe').forEach((f) => { if (f !== ifr) f.remove(); });
+      box.querySelectorAll('.wait').forEach((w) => w.remove());
     };
-    box.innerHTML = ''; box.appendChild(ifr); fit();
+    ifr.srcdoc = d.h;
+    if (!cur) box.querySelectorAll('.wait').forEach((w) => w.remove());
+    box.appendChild(ifr); fit();
+    setTimeout(() => { if (!ifr.classList.contains('live') && ifr.isConnected) ifr.onload(); }, 2500);
     return fit;
   }
   function drawThumb(id) {
@@ -352,7 +372,7 @@
     fitModal = frame(d, stage);
   }
   function openModal(id) {
-    S.watching = id; $('#stage').dataset.at = ''; $('#stage').innerHTML = '<div class="wait">Connexion à l’écran de l’élève…</div>';
+    S.watching = id; $('#stage').dataset.at = ''; $('#stage')._h = null; $('#stage').innerHTML = '<div class="wait">Connexion à l’écran de l’élève…</div>';
     $('#modal').classList.add('on'); sendWatch(); drawModal();
   }
   $('#mClose').onclick = () => { S.watching = null; $('#modal').classList.remove('on'); };
@@ -381,6 +401,13 @@
   };
   try { if (localStorage.getItem('clio.suivi.wall') === '1') $('#wallBtn').click(); } catch (e) {}
   setInterval(() => { render(); if (S.watching) drawModal(); }, 3000);
+  setInterval(() => {
+    document.querySelectorAll('[data-badge]').forEach((b) => {
+      const d = S.screens[b.dataset.badge]; const st = S.students[b.dataset.badge];
+      const fresh = d && st && Date.now() - st.seen < 20000;
+      b.classList.toggle('stale', !fresh); b.textContent = fresh ? 'EN DIRECT' : (d ? 'il y a ' + ago(Date.now() - d.at) : 'EN ATTENTE');
+    });
+  }, 1000);
 
   if (/[?&]embed=1/.test(location.search)) { const a = document.querySelector('header a'); if (a) a.remove(); document.querySelector('header h1').textContent = 'Élèves en direct'; }
 
