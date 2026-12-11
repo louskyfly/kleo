@@ -6,12 +6,13 @@
 <meta name="robots" content="noindex">
 <title>Clio · Suivi en direct</title>
 <link rel="icon" href="../icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f4f6fb; --card:#fff; --ink:#0f172a; --mute:#64748b; --line:#e2e8f0; --blue:#2563eb; --green:#16a34a; --orange:#ea580c; --red:#dc2626; --grey:#94a3b8; }
+  :root { --bg:#F7F2E7; --card:#FFFCF6; --ink:#152420; --mute:#6F7B73; --line:#E4DCCB; --blue:#1E4A41; --green:#2C7A58; --orange:#D9A441; --red:#B23A2E; --grey:#A9A08E; }
   * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
-  header { position:sticky; top:0; z-index:5; background:#0f172a; color:#fff; padding:14px 20px; display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
-  header h1 { font-size:19px; margin:0 12px 0 0; }
+  body { margin:0; font-family: "Inter",-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; background:#0F2B26; color:#fff; padding:14px 20px; display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
+  header h1 { font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:21px; margin:0 12px 0 0; }
   header a { color:#cbd5e1; font-size:14px; }
   .stat { background:rgba(255,255,255,.08); border-radius:10px; padding:6px 12px; font-size:14px; }
   .stat b { font-size:18px; margin-right:4px; }
@@ -28,14 +29,14 @@
   .btn.small { padding:6px 10px; font-size:13px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; }
   .wall .grid { grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:7px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px; display:flex; box-shadow:0 1px 2px rgba(21,36,32,.05),0 8px 22px -16px rgba(21,36,32,.35); flex-direction:column; gap:7px; }
   .card.off { opacity:.55; }
   .top { display:flex; align-items:center; gap:8px; }
   .dot { width:11px; height:11px; border-radius:50%; flex:none; }
   .name { font-weight:700; font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
   .act { font-size:13px; color:var(--blue); font-weight:600; }
   .sec { font-size:13px; color:var(--mute); min-height:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .prog { height:7px; background:#e2e8f0; border-radius:99px; overflow:hidden; }
+  .prog { height:7px; background:#EFE7D7; border-radius:99px; overflow:hidden; }
   .prog span { display:block; height:100%; background:var(--blue); }
   .meta { font-size:12px; color:var(--mute); display:flex; flex-wrap:wrap; gap:4px 10px; }
   .err { font-size:12px; color:var(--red); background:#fef2f2; border-radius:8px; padding:6px 8px; }
@@ -43,13 +44,13 @@
   .thumb iframe { position:absolute; top:0; left:0; border:0; transform-origin:0 0; pointer-events:none; background:#fff; }
   .thumb .wait { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--mute); }
   .empty { text-align:center; color:var(--mute); padding:60px 20px; font-size:16px; }
-  h2.group { font-size:15px; margin:22px 0 10px; color:#334155; }
-  #modal { position:fixed; inset:0; background:rgba(15,23,42,.97); z-index:20; display:none; flex-direction:column; padding:14px; }
+  h2.group { font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:17px; margin:22px 0 10px; color:#1E4A41; }
+  #modal { position:fixed; inset:0; background:rgba(15,43,38,.97); z-index:20; display:none; flex-direction:column; padding:14px; }
   #modal.on { display:flex; }
   #modal .mh { display:flex; align-items:center; gap:12px; color:#fff; margin-bottom:10px; }
   #modal .mh b { font-size:18px; }
   #modal .mh span { color:#cbd5e1; font-size:13px; }
-  #stage { flex:1; position:relative; overflow:hidden; background:#1e293b; border-radius:12px; }
+  #stage { flex:1; position:relative; overflow:hidden; background:#152420; border-radius:12px; }
   #stage iframe { position:absolute; top:0; left:0; border:0; background:#fff; transform-origin:0 0; }
   #stage .wait { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#cbd5e1; }
   #lock { position:fixed; inset:0; background:var(--bg); z-index:30; display:flex; align-items:center; justify-content:center; padding:20px; }
@@ -247,6 +248,10 @@
     $('#nOn').textContent = online.length;
     $('#nActive').textContent = online.filter((s) => status(s)[0] === 'on').length;
     $('#nIdle').textContent = online.filter((s) => ['idle', 'hid'].includes(status(s)[0])).length;
+    if (window.parent !== window) {
+      const ac = {}; online.forEach((s) => { const k = s.ti || s.p || 'Activité'; ac[k] = (ac[k] || 0) + 1; });
+      try { window.parent.postMessage({ type: 'clio-suivi', ready: !!S.ready, on: online.length, active: online.filter((s) => status(s)[0] === 'on').length, acts: ac, names: online.slice(0, 40).map((s) => ({ n: s.n || '?', k: status(s)[0], ti: s.ti || '' })) }, '*'); } catch (e) {}
+    }
 
     const acts = {};
     online.forEach((s) => { acts[s.p] = acts[s.p] || { ti: s.ti, n: 0 }; acts[s.p].n += 1; });
