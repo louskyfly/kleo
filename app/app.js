@@ -245,12 +245,12 @@
   function openProjectEdit(projectId) {
     const project = (D.PROJECTS || []).find((p) => p.id === projectId);
     if (!project) return;
-    if (project.editUrl) {
-      window.open(project.editUrl, '_blank', 'noopener');
-      return;
-    }
     if (project.inAppEditor) {
       window.open(projectUrlFor(project, { clioedit: 1 }), '_blank', 'noopener');
+      return;
+    }
+    if (project.editUrl) {
+      window.open(project.editUrl, '_blank', 'noopener');
       return;
     }
     if (state.screen !== 'library') go('library');
