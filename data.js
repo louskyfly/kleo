@@ -325,6 +325,27 @@
       { title: 'III · Le monde', detail: 'Les littoraux dans le monde' }
     ]
   }, {
+    id: 'proj_asterix',
+    inAppEditor: true,
+    title: 'Parc Astérix : deux activités et un débat',
+    subtitle: 'Directeur du parc, enquête sur le territoire et débat',
+    subject: 'geo',
+    level: '3e',
+    duration: 90,
+    questions: 9,
+    acts: 3,
+    description: "Un espace productif de services étudié à partir du Parc Astérix. En 30 minutes, une moitié de classe dirige le parc (documents, choix d’investissement, événement surprise) pendant que l’autre enquête sur le territoire (carte interactive, chiffres, acteurs). Suivent 30 minutes de correction et 30 minutes de débat avec six rôles et un vote de la classe.",
+    url: 'projects/parc-asterix/',
+    teacherUrl: 'projects/parc-asterix/prof.html',
+    cover: 'projects/parc-asterix.svg',
+    tags: ['Étude de cas', 'Espace productif', 'Tourisme', 'Carte interactive', 'Débat', 'Parc Astérix'],
+    credit: 'D’après l’étude de cas du manuel (2016) · données Parc Astérix 2023-2025 · activité 2026',
+    phases: [
+      { title: 'Activité A · Directeur du parc', detail: 'Documents, investissement, événement surprise, bilan' },
+      { title: 'Activité B · Enquête sur le territoire', detail: 'Carte interactive, chiffres, classement, acteurs' },
+      { title: 'Débat · Agrandir le parc ?', detail: 'Six rôles, 5 min de préparation, vote de la classe' }
+    ]
+  }, {
     id: 'proj_monument',
     inAppEditor: true,
     title: 'Le monument aux morts de Montpellier',
