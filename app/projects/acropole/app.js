@@ -26,7 +26,14 @@
      Scène
      ------------------------------------------------------------ */
   const canvas = $('#scene');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  let noWebGL = false;
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  } catch (err) {
+    noWebGL = true;
+    renderer = { setPixelRatio() {}, setSize() {}, render() {}, shadowMap: {}, setClearColor() {}, domElement: canvas };
+  }
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(DPR);
   renderer.shadowMap.enabled = true;
@@ -782,6 +789,15 @@
     if (mb) { mb.textContent = mode === 'photo' ? 'Photo' : '3D'; mb.setAttribute('aria-pressed', String(mode === 'photo')); }
     if (window.AcropolePhoto) window.AcropolePhoto.setMode(mode);
     if (mode === '3d') {
+      if (noWebGL) {
+        mode = 'photo';
+        document.body.classList.remove('mode-3d');
+        document.body.classList.add('mode-photo');
+        if (mb) { mb.textContent = 'Photo'; mb.setAttribute('aria-pressed', 'true'); }
+        if (window.AcropolePhoto) window.AcropolePhoto.setMode('photo');
+        toast('La vue 3D n’est pas disponible sur cet appareil : la visite photo reste accessible.');
+        return;
+      }
       if (!sceneBuilt) { build(); buildEraBarButtons(); sceneBuilt = true; }
       setEra(era);
       resize(); placeCamera();
@@ -978,7 +994,7 @@
   let first = true;
   function animate(now) {
     requestAnimationFrame(animate);
-    if (mode !== '3d' || !sceneBuilt) return;
+    if (noWebGL || mode !== '3d' || !sceneBuilt) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     updateTween(now);
