@@ -966,6 +966,9 @@ body.board-body {
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1020px) {
+  .real-map { height: 540px; }
+  .doc-grid-a { grid-template-columns: 1fr; }
+  .analyse-grid { grid-template-columns: 1fr; }
   .hero-inner { grid-template-columns: 1fr; gap: 22px; padding: 36px 32px 34px; }
   .hero-art { display: none; }
   .hero-card { max-width: 560px; }
@@ -1023,6 +1026,10 @@ body.board-body {
   .map-side { grid-template-columns: 1fr; }
   .big-fig-row { gap: 6px; }
   .big-fig strong { font-size: 22px; }
+  .real-map { height: 470px; }
+  .actor-briefs { grid-template-columns: 1fr; }
+  .analyse-line, .critique-row { grid-template-columns: 1fr; gap: 6px; }
+  .critique-head { display: none; }
   .map-svg .map-region { font-size: 34px; }
   .map-svg .map-region-sub { font-size: 16px; }
   .map-svg .map-dept { display: none; }

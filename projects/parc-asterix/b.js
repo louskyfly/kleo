@@ -155,6 +155,7 @@
       tileSize: 256
     }).addTo(map);
     if (map.attributionControl) map.attributionControl.setPrefix('');
+    window.ParcMap = map;
     map.on('click', handleMapClick);
     setTimeout(() => { if (map) map.invalidateSize(); }, 120);
   }
