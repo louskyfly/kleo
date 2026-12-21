@@ -7,7 +7,7 @@
 
   const U = window.ParcUtils;
   const { $, $$, esc, load, save, toast, findFigures, normalizeText } = U;
-  const KEY = 'a';
+  const KEY = 'a_dossier';
 
   const QCM = [
     {
